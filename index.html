@@ -538,12 +538,14 @@ async function loadWeather(){
       max:j.daily.temperature_2m_max[0],min:j.daily.temperature_2m_min[0],pop:j.daily.precipitation_probability_max[0]??0};
     $('#tempRange').value=Math.round(weather.feels);
   }catch(e){ console.warn(e); weather=null; }
+  if(!weather) return initDemoWeather(); // 날씨를 못 불러오면 이번 달 평균 기온으로 시작
   renderWeather();
+  if($('#recResult').innerHTML) renderRecommend();
 }
 function initDemoWeather(){
   const avg=[ -2,1,7,13,18,23,26,26,22,15,8,1 ][new Date().getMonth()]; // 서울 월평균 기온(대략)
   $('#tempRange').value=avg; renderWeather();
-  $('#weatherBox').innerHTML='<span class="muted">시연용 링크에서는 실시간 날씨를 불러올 수 없어 이번 달 서울 평균 기온으로 시작해요.<br>아래 슬라이더로 오늘 기온을 맞춰 보세요.</span>';
+  $('#weatherBox').innerHTML='<span class="muted">실시간 날씨를 불러오지 못해 이번 달 서울 평균 기온으로 시작해요.<br>아래 슬라이더로 오늘 기온을 맞춰 보세요.</span>';
   $('#headWeather').textContent='🌡️ 기온 직접 설정';
 }
 function isRainy(){ return weather && ((weather.code>=51&&weather.code<=67)||(weather.code>=80&&weather.code<=99)||weather.pop>=60); }
@@ -975,7 +977,7 @@ $('#importFile').onchange=async e=>{
   await loadState();
   try{ if(!state.items.length && !localStorage.getItem('closet-seeded')){ localStorage.setItem('closet-seeded','1'); await addMenWinter(true); } }catch(e){}
   renderAll(); renderWeather();
-  initDemoWeather();
+  loadWeather(); // 현재 위치(권한이 없으면 서울)의 실시간 날씨를 자동으로 불러옴
 })();
 </script>
 </body>
