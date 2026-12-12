@@ -83,7 +83,11 @@
   .menu-list.on{display:block}
   .menu-list button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 14px;font-size:14px;cursor:pointer}
   .menu-list button:hover{background:#f6f5f2}
-  @media (max-width:520px){ .head-weather{display:none} .grid{grid-template-columns:repeat(2,1fr)} }
+  .shop-card{display:flex;gap:12px;align-items:flex-start}
+  .shop-card .ph{flex:0 0 96px;width:96px;height:96px;border-radius:10px;background:#f1efea center/contain no-repeat;border:1px solid var(--line)}
+  .shop-card .body{flex:1;min-width:0}
+  .diag{margin:4px 0;font-size:14px}
+  @media (max-width:520px){ .head-weather{display:none} .grid{grid-template-columns:repeat(2,1fr)} nav button{font-size:12.5px;padding:10px 1px;white-space:nowrap;letter-spacing:-.3px} nav{gap:0;padding:0 6px} }
 </style>
 </head>
 <body>
@@ -110,6 +114,7 @@
     <button data-tab="recommend">코디 추천</button>
     <button data-tab="log">코디 기록</button>
     <button data-tab="analysis">옷장 분석</button>
+    <button data-tab="shop">살 옷 추천</button>
   </nav>
 </header>
 
@@ -172,6 +177,17 @@
   <!-- 4. 옷장 분석 -->
   <section id="analysis">
     <div id="analysisBox"></div>
+  </section>
+
+  <!-- 5. 살 옷 추천 -->
+  <section id="shop">
+    <div class="card">
+      <h3>🛍️ 살 옷 추천</h3>
+      <div class="muted">가진 옷과 내 체형을 바탕으로, 사면 코디가 가장 많이 늘어나는 옷을 골라 드려요.</div>
+      <div class="row" id="shopSeason" style="margin-top:10px"></div>
+    </div>
+    <div class="card" id="shopDiag"></div>
+    <div id="shopList"></div>
   </section>
 </main>
 
@@ -266,7 +282,7 @@ const CATS = {
 const STYLES = ['캐주얼','포멀','데이트','스포티','스트릿'];
 const SEASONS = ['봄','여름','가을','겨울'];
 const WARMTH_TXT = {1:'아주 얇음 (반팔·린넨)',2:'얇음 (셔츠·면바지)',3:'보통 (니트·맨투맨)',4:'두꺼움 (울·기모)',5:'아주 두꺼움 (패딩)'};
-const WARMTH_SEASON = {1:['여름'],2:['봄','여름','가을'],3:['봄','가을'],4:['가을','겨울'],5:['겨울']};
+const WARMTH_SEASON = {1:['여름'],2:['봄','여름','가을'],3:['봄','가을','겨울'],4:['가을','겨울'],5:['겨울']};
 
 // 색상표: neutral=무채색/기본색(어디에나 어울림)
 const PALETTE = [
@@ -331,7 +347,7 @@ async function loadState(){
       const g = db.transaction(STORE,'readonly').objectStore(STORE).get('state');
       g.onsuccess=()=>res(g.result); g.onerror=()=>rej(g.error);
     });
-    if(v && Array.isArray(v.items)) state = { items:v.items, logs:v.logs||[], profile:v.profile||{} };
+    if(v && Array.isArray(v.items)) state = { items:v.items, logs:v.logs||[], profile:v.profile||{}, shopHidden:v.shopHidden||[] };
   }catch(e){ console.warn('불러오기 실패', e); }
 }
 async function saveState(){
@@ -860,6 +876,179 @@ function renderAnalysis(){
 }
 
 /* =========================================================
+   6. 살 옷 추천 (가진 옷 + 내 체형 기반)
+   ========================================================= */
+// [종류, 기본 이름, 일러스트 종류(menSVG), 두께, 스타일, 색상 후보, 기장]
+const SHOP_CATALOG=[
+  ['top','반팔 티셔츠',null,1,['캐주얼','스포티'],['화이트','블랙','그레이','네이비'],'mid'],
+  ['top','옥스포드 셔츠','shirt',2,['포멀','데이트','캐주얼'],['화이트','스카이블루'],'mid'],
+  ['top','린넨 셔츠','shirt',1,['캐주얼','데이트'],['화이트','베이지','스카이블루'],'mid'],
+  ['top','맨투맨','sweat',3,['캐주얼','스포티','스트릿'],['그레이','네이비','블랙'],'mid'],
+  ['top','라운드 니트','knit',3,['캐주얼','데이트','포멀'],['네이비','베이지','그레이','버건디','브라운','그린'],'mid'],
+  ['top','터틀넥 니트','turtle',3,['포멀','데이트'],['블랙','그레이','베이지','차콜'],'mid'],
+  ['top','후드티','hoodie',3,['캐주얼','스트릿','스포티'],['그레이','블랙','네이비'],'mid'],
+  ['bottom','청바지','jeans',2,['캐주얼','스트릿'],['데님'],'mid'],
+  ['bottom','슬랙스','slacks',2,['포멀','데이트'],['블랙','차콜','그레이','베이지','네이비'],'mid'],
+  ['bottom','치노 팬츠','chino',2,['캐주얼','데이트'],['베이지','네이비','카키'],'mid'],
+  ['bottom','기모 조거팬츠','jogger',3,['스포티','캐주얼'],['차콜','블랙','그레이'],'mid'],
+  ['bottom','반바지',null,1,['캐주얼','스포티'],['베이지','네이비','그레이','데님'],'mid'],
+  ['outer','롱패딩','puffer_long',5,['캐주얼'],['블랙','네이비'],'long'],
+  ['outer','숏패딩','puffer_short',5,['캐주얼','스트릿'],['블랙','네이비','베이지'],'short'],
+  ['outer','울 코트','coat',4,['포멀','데이트'],['차콜','베이지','네이비','블랙','브라운'],'long'],
+  ['outer','트렌치코트','coat',3,['포멀','데이트'],['베이지','네이비'],'long'],
+  ['outer','블레이저',null,3,['포멀','데이트'],['네이비','차콜','블랙'],'mid'],
+  ['outer','가디건',null,2,['캐주얼','데이트'],['그레이','네이비','베이지'],'short'],
+  ['outer','데님 재킷',null,2,['캐주얼','스트릿'],['데님'],'short'],
+  ['outer','야상 점퍼','field',4,['캐주얼','스트릿'],['카키'],'mid'],
+  ['shoes','스니커즈','sneaker',2,['캐주얼','스트릿','스포티'],['화이트','블랙'],'mid'],
+  ['shoes','로퍼',null,2,['포멀','데이트'],['블랙','브라운'],'mid'],
+  ['shoes','첼시부츠','chelsea',4,['포멀','데이트','캐주얼'],['블랙','브라운'],'mid'],
+  ['shoes','샌들',null,1,['캐주얼'],['블랙','브라운'],'mid'],
+  ['acc','머플러','muffler',4,['캐주얼','포멀'],['그레이','네이비','베이지','버건디'],'mid'],
+  ['acc','비니','beanie',4,['캐주얼','스트릿'],['블랙','그레이','네이비'],'mid'],
+  ['dress','원피스',null,2,['데이트','캐주얼'],['블랙','네이비','베이지'],'mid']
+];
+// 계절별로 최소한 있으면 좋은 벌 수
+const SEASON_NEED={top:4,bottom:3,outer:2,shoes:2,acc:1};
+let shopSeason='now';
+function nextSeason(){ return SEASONS[(SEASONS.indexOf(currentSeason())+1)%4]; }
+function shopTargets(){ return shopSeason==='now'?[currentSeason()]:shopSeason==='next'?[nextSeason()]:[...SEASONS]; }
+function seasonNeed(cat,season){ if(cat==='outer'&&season==='여름') return 0; if(cat==='acc'&&season!=='겨울') return 0; return SEASON_NEED[cat]||0; }
+function preferredFit(cat,P){
+  if(cat==='shoes'||cat==='acc') return 'regular';
+  if(P.build==='slim'&&(cat==='top'||cat==='outer')&&P.height!=='short'&&P.shape!=='upper') return 'over';
+  return 'regular';
+}
+// 계절에 입을 수 있는지: 직접 고른 계절 태그 또는 두께로 판단 (예전에 등록한 옷의 태그가 빠져 있어도 인식)
+function wearableIn(it,season){
+  if((it.seasons||[]).includes(season)) return true;
+  const w=it.warmth||3, c=it.category;
+  if(season==='겨울') return c==='outer'?w>=4 : c==='top'||c==='dress'?w>=3 : w>=2;
+  if(season==='여름') return c==='outer'?false : c==='shoes'||c==='acc'?w<=2 : w<=2;
+  return w>=2&&w<=4; // 봄·가을
+}
+const wearSeasons=it=>SEASONS.filter(x=>wearableIn(it,x));
+const sharesSeason=(a,b)=>SEASONS.some(x=>wearableIn(a,x)&&wearableIn(b,x));
+const josa=(w,a,b)=>{ const ch=w.charCodeAt(w.length-1); return ch>=0xAC00&&ch<=0xD7A3&&(ch-0xAC00)%28?a:b; };
+function shopCandidates(){
+  const P=prof(), items=state.items, hasDress=items.some(i=>i.category==='dress');
+  const out=[];
+  for(const [category,base,kind,warmth,styles,colors,length] of SHOP_CATALOG){
+    if(category==='dress'&&!hasDress) continue; // 원피스는 이미 입는 사람에게만
+    for(const color of colors){
+      const fit=preferredFit(category,P);
+      out.push({key:`${category}|${base}|${color}`,category,base,kind,warmth,styles,color,length,fit,
+        seasons:[...WARMTH_SEASON[warmth]],name:`${color==='데님'&&/청바지|데님/.test(base)?'':color+' '}${fit==='over'?'오버핏 ':''}${base}`});
+      out[out.length-1].seasons=wearSeasons(out[out.length-1]);
+    }
+  }
+  return out;
+}
+function scoreCandidate(c,ctx){
+  const {items,P,targets,styleCnt,neutralRatio,sleepingIds}=ctx;
+  let s=0; const why=[];
+  // 1) 이미 비슷한 옷이 있으면 제외/감점
+  if(items.some(i=>i.category===c.category&&i.color===c.color&&(i.name||'').includes(c.base.split(' ').pop()))) return null;
+  if(items.some(i=>i.category===c.category&&i.color===c.color&&Math.abs((i.warmth||3)-c.warmth)<=1)) s-=5;
+  // 2) 계절별 부족한 종류 채우기
+  if(!c.seasons.some(x=>targets.includes(x))) return null;
+  for(const season of targets.filter(x=>c.seasons.includes(x))){
+    const need=seasonNeed(c.category,season), have=items.filter(i=>i.category===c.category&&wearableIn(i,season)).length;
+    const lb=CATS[c.category].label;
+    if(have<need){ s+=(need-have)*3; why.push(`${season}에 입을 ${lb}${josa(lb,'이','가')} ${have?have+'벌뿐이에요':'없어요'}`); }
+  }
+  if(targets.includes('겨울')&&c.category==='outer'&&c.warmth>=4&&!items.some(i=>i.category==='outer'&&i.warmth>=4)){ s+=8; why.push('한겨울용 따뜻한 아우터가 없어요'); }
+  if(P.temp==='cold'&&targets.includes('겨울')&&c.warmth>=4) s+=1.5;
+  if(P.temp==='hot'&&targets.includes('여름')&&c.warmth<=1) s+=1.5;
+  // 3) 가진 옷과 새로 만들 수 있는 코디 수
+  const ok=(...xs)=>colorScore(xs).s>=3;
+  let partners=[];
+  const tops=items.filter(i=>i.category==='top'), bottoms=items.filter(i=>i.category==='bottom');
+  if(c.category==='top') partners=bottoms.filter(b=>sharesSeason(c,b)&&ok(c,b));
+  else if(c.category==='bottom') partners=tops.filter(t=>sharesSeason(c,t)&&ok(c,t));
+  else if(c.category==='outer'||c.category==='acc'){ partners=tops.filter(t=>sharesSeason(c,t)&&bottoms.some(b=>sharesSeason(t,b)&&ok(t,b,c))); }
+  else if(c.category==='shoes') partners=bottoms.filter(b=>sharesSeason(c,b)&&ok(c,b));
+  else if(c.category==='dress') partners=items.filter(i=>(i.category==='outer'||i.category==='shoes')&&ok(c,i));
+  const combos = c.category==='outer'||c.category==='acc'
+    ? partners.reduce((n,t)=>n+bottoms.filter(b=>sharesSeason(t,b)&&ok(t,b,c)).length,0) : partners.length;
+  s+=Math.min(combos,12)*(c.category==='acc'?0.6:1.2); // 잡화는 비중을 낮게
+  if(combos) why.push(`가진 옷과 새 코디 ${combos}개를 만들 수 있어요`);
+  else s-=4;
+  const revive=partners.filter(x=>sleepingIds.has(x.id));
+  // 착용 기록이 쌓였을 때만 의미 있음
+  if(revive.length&&sleepingIds.size<=items.length*0.6){ s+=Math.min(revive.length,3); why.push(`안 입던 ${revive.slice(0,2).map(x=>x.name).join(', ')}도 살릴 수 있어요`); }
+  // 4) 부족한 스타일
+  const lack=c.styles.find(st=>(styleCnt[st]||0)<2);
+  if(lack){ s+=3; why.push(`'${lack}' 코디에 입을 옷이 부족해요`); }
+  // 5) 색 균형
+  const neutral=colorInfo(c.color).neutral;
+  if(neutralRatio>0.8&&!neutral&&(c.category==='top'||c.category==='acc')){ s+=2; why.push('무채색 위주라 포인트 컬러가 있으면 좋아요'); }
+  if(neutralRatio<0.5&&neutral){ s+=2; why.push('어디에나 맞는 기본색이에요'); }
+  // 6) 내 체형
+  const b=bodyItem(c,c.category,P); s+=b.s*1.5; why.push(...b.notes.map(n=>'🧍 '+n));
+  return {c,s,why,combos};
+}
+function shopRecommend(){
+  const items=state.items, P=prof(), targets=shopTargets(), hidden=new Set(state.shopHidden||[]);
+  const styleCnt={}; items.filter(i=>i.category==='top'||i.category==='bottom'||i.category==='dress').forEach(i=>(i.styles||[]).forEach(st=>styleCnt[st]=(styleCnt[st]||0)+1));
+  const neutralRatio=items.length?items.filter(i=>colorInfo(i.color).neutral).length/items.length:1;
+  const sleepingIds=new Set(items.filter(i=>{ const lw=lastWorn(i.id); return !lw||daysAgo(lw)>=30; }).map(i=>i.id));
+  const ctx={items,P,targets,styleCnt,neutralRatio,sleepingIds};
+  const scored=shopCandidates().filter(c=>!hidden.has(c.key)).map(c=>scoreCandidate(c,ctx)).filter(Boolean).sort((a,b)=>b.s-a.s);
+  // 다양하게: 종류별 최대 2개, 같은 옷은 색 하나만
+  const picked=[], perCat={}, bases=new Set();
+  for(const x of scored){
+    if(picked.length>=6) break;
+    if((perCat[x.c.category]||0)>=2||bases.has(x.c.category+x.c.base)) continue;
+    picked.push(x); perCat[x.c.category]=(perCat[x.c.category]||0)+1; bases.add(x.c.category+x.c.base);
+  }
+  return {picked,targets,hiddenCount:hidden.size};
+}
+function candidateImg(c){ const hex=colorInfo(c.color).hex; return c.kind?menSVG(c.kind,hex):sampleSVG(c.category,hex); }
+function renderShop(){
+  if(!$('#shopList')) return;
+  const cur=currentSeason(), nxt=nextSeason();
+  $('#shopSeason').innerHTML=[['now',`지금 (${cur})`],['next',`다음 계절 (${nxt})`],['all','사계절 전체']]
+    .map(([k,l])=>`<span class="chip ${shopSeason===k?'on':''}" data-sseason="${k}">${l}</span>`).join('');
+  const items=state.items, targets=shopTargets(), P=prof();
+  // 옷장 진단
+  const lines=(targets.length===1?targets:[]).flatMap(season=>Object.keys(SEASON_NEED).map(cat=>{
+    const need=seasonNeed(cat,season), have=items.filter(i=>i.category===cat&&wearableIn(i,season)).length;
+    return need&&have<need?`⚠️ ${season}에 입을 ${CATS[cat].label}: ${have}벌 (최소 ${need}벌 권장)`:null; })).filter(Boolean);
+  const hasProf=Object.keys(P).length>0;
+  $('#shopDiag').innerHTML=`<h3>🔍 옷장 진단${targets.length===1?` · ${targets[0]}`:''}</h3>
+    ${targets.length===1?`<div class="diag">${CATS_ORDER.map(cat=>`${CATS[cat].icon} ${CATS[cat].label} ${items.filter(i=>i.category===cat&&wearableIn(i,targets[0])).length}`).join(' · ')}</div>`:''}
+    ${lines.length?lines.map(l=>`<div class="diag">${l}</div>`).join(''):(targets.length===1?'<div class="diag">✅ 종류별로 기본은 갖췄어요. 코디 폭을 넓혀 줄 옷 위주로 골랐어요.</div>':'')}
+    <div class="muted" style="margin-top:8px">${hasProf?`🧍 내 체형(${$('#profSummary')?.textContent||''})을 반영했어요.`:'🧍 체형을 설정하면 핏·기장·색까지 맞춰 골라 드려요.'} <button class="btn sm" data-act="profile">${hasProf?'체형 수정':'체형 설정'}</button></div>`;
+  if(!items.length){ $('#shopList').innerHTML='<div class="card empty">옷을 먼저 등록하면, 가진 옷에 맞춰 살 옷을 추천해 드려요.</div>'; return; }
+  const {picked,hiddenCount}=shopRecommend();
+  $('#shopList').innerHTML=(picked.length?picked.map((x,k)=>{
+    const c=x.c, ci=colorInfo(c.color), fitTxt=(FITS.find(f=>f[0]===c.fit)||[])[1];
+    const q=encodeURIComponent(c.name.replace('오버핏 ','오버핏 '));
+    return `<div class="combo"><div class="shop-card">
+      <div class="ph" style="background-image:url('${candidateImg(c)}')"></div>
+      <div class="body">
+        <div class="row" style="justify-content:space-between"><b>${k+1}. ${esc(c.name)}</b>${x.combos?`<span class="badge">새 코디 +${x.combos}</span>`:''}</div>
+        <div class="muted"><span class="dot" style="background:${ci.hex}"></span>${CATS[c.category].label} · ${fitTxt}${c.category==='outer'?` · ${(LENGTHS.find(l=>l[0]===c.length)||[])[1]} 기장`:''} · ${c.styles.join('/')}</div>
+        <ul class="reasons">${x.why.slice(0,4).map(w=>`<li>${esc(w)}</li>`).join('')}</ul>
+        <div class="row" style="margin-top:8px">
+          <a class="btn sm" href="https://search.shopping.naver.com/search/all?query=${q}" target="_blank" rel="noopener" style="text-decoration:none">🔎 찾아보기</a>
+          <button class="btn sm main" data-buy="${esc(c.key)}">🛒 샀어요</button>
+          <button class="btn sm" data-skip="${esc(c.key)}">관심 없음</button>
+        </div>
+      </div></div></div>`;
+  }).join(''):'<div class="card empty">지금 조건에서는 더 추천할 옷이 없어요. 옷장이 잘 갖춰져 있어요 👏</div>')
+  + (hiddenCount?`<div class="muted" style="text-align:center">관심 없음으로 뺀 옷 ${hiddenCount}개 · <button class="btn sm" data-unhide>다시 보기</button></div>`:'');
+}
+const CATS_ORDER=['top','bottom','outer','shoes','acc'];
+async function buyCandidate(key){
+  const c=shopCandidates().find(x=>x.key===key); if(!c) return;
+  state.items.push({id:uid(),img:candidateImg(c),name:c.name,category:c.category,color:c.color,warmth:c.warmth,seasons:[...c.seasons],
+    styles:[...c.styles],fit:c.fit,length:c.length,memo:'살 옷 추천에서 추가 (사진을 바꿔 주세요)',createdAt:Date.now()});
+  await saveState(); renderAll(); toast(`${c.name}을(를) 옷장에 추가했어요 👕`);
+}
+
+/* =========================================================
    예시 데이터 (사진 없이 체험용)
    ========================================================= */
 function sampleSVG(cat,hex){
@@ -1004,7 +1193,7 @@ async function addSamples(){
 /* =========================================================
    이벤트 연결
    ========================================================= */
-function renderAll(){ renderCloset(); renderStyleChips(); renderLogs(); renderAnalysis(); if($('#recResult').innerHTML) renderRecommend(); }
+function renderAll(){ renderCloset(); renderStyleChips(); renderLogs(); renderAnalysis(); renderShop(); if($('#recResult').innerHTML) renderRecommend(); }
 function showTab(name){
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===name));
   document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id===name));
@@ -1015,6 +1204,10 @@ document.addEventListener('click',async e=>{
   const t=e.target;
   const tab=t.closest('#tabs button'); if(tab) return showTab(tab.dataset.tab);
   const cat=t.closest('[data-cat]'); if(cat){ closetCat=cat.dataset.cat; return renderCloset(); }
+  const ss=t.closest('[data-sseason]'); if(ss){ shopSeason=ss.dataset.sseason; return renderShop(); }
+  const buy=t.closest('[data-buy]'); if(buy){ await buyCandidate(buy.dataset.buy); return; }
+  const skip=t.closest('[data-skip]'); if(skip){ state.shopHidden=[...(state.shopHidden||[]),skip.dataset.skip]; await saveState(); renderShop(); toast('이 옷은 추천에서 뺐어요'); return; }
+  if(t.closest('[data-unhide]')){ state.shopHidden=[]; await saveState(); renderShop(); return; }
   const pinBtn=t.closest('[data-pin]'); if(pinBtn){ pinId=pinBtn.dataset.pin; showTab('recommend'); renderStyleChips(); renderRecommend(); return; }
   if(t.closest('[data-unpin]')){ pinId=null; renderStyleChips(); renderRecommend(); return; }
   const card=t.closest('.item[data-id]'); if(card && !t.closest('#logPick')) return openItemDlg(card.dataset.id);
@@ -1030,7 +1223,7 @@ document.addEventListener('click',async e=>{
       try{ const dls=await capP('downloads'); if(!dls) throw 0; await dls.save({filename:`smart-closet-backup-${ymd()}.json`,data:blob}); toast('백업 파일을 저장했어요'); }catch(err){ toast('이 화면에서는 파일 저장을 할 수 없어요'); } return;
     }
     if(a==='import') return $('#importFile').click();
-    if(a==='reset'){ if(await askConfirm('등록한 옷과 기록을 모두 지울까요? 되돌릴 수 없어요.')){ state={items:[],logs:[],profile:state.profile||{}}; pinId=null; $('#recResult').innerHTML=''; await saveState(); renderAll(); toast('초기화했어요'); } return; }
+    if(a==='reset'){ if(await askConfirm('등록한 옷과 기록을 모두 지울까요? 되돌릴 수 없어요.')){ state={items:[],logs:[],profile:state.profile||{},shopHidden:[]}; pinId=null; $('#recResult').innerHTML=''; await saveState(); renderAll(); toast('초기화했어요'); } return; }
   }
   if(t.id==='menuBtn'){ $('#menuList').classList.toggle('on'); return; }
   if(!t.closest('.menu')) $('#menuList').classList.remove('on');
@@ -1085,7 +1278,7 @@ $('#saveLogBtn').onclick=async()=>{
 $('#importFile').onchange=async e=>{
   const f=e.target.files[0]; if(!f) return;
   try{ const d=JSON.parse(await f.text()); if(!Array.isArray(d.items)) throw 0;
-    state={items:d.items,logs:d.logs||[],profile:d.profile||state.profile||{}}; await saveState(); renderAll(); toast('백업을 불러왔어요');
+    state={items:d.items,logs:d.logs||[],profile:d.profile||state.profile||{},shopHidden:d.shopHidden||[]}; await saveState(); renderAll(); toast('백업을 불러왔어요');
   }catch(err){ toast('올바른 백업 파일이 아니에요'); }
   e.target.value='';
 };
