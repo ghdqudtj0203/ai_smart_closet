@@ -33,7 +33,9 @@
   .chip.on{background:var(--main-soft);border-color:var(--main);color:var(--main);font-weight:700}
   .muted{color:var(--sub);font-size:13px}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
-  .item{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;cursor:pointer;transition:transform .1s}
+  .item{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;cursor:pointer;transition:transform .1s;position:relative}
+  .need-photo{position:absolute;top:6px;left:6px;background:#fff4e6;color:#a6460a;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700}
+  .preview.ask{border:2px dashed var(--warn)}
   .item:hover{transform:translateY(-2px)}
   .item .ph{aspect-ratio:1/1;background:#f1efea center/contain no-repeat}
   .item .meta{padding:8px 10px}
@@ -267,6 +269,19 @@
   </div>
 </dialog>
 
+<!-- 산 옷 사진 찍기 안내 -->
+<dialog id="photoAskDlg">
+  <div class="dlg-in" style="text-align:center">
+    <div style="font-size:44px">📷</div>
+    <h2 id="photoAskTitle" style="margin:6px 0"></h2>
+    <div class="muted">실제 옷 사진을 찍어 두면 옷장과 코디 추천에서 한눈에 알아볼 수 있고, 색상도 실제 옷에 맞게 자동으로 바뀌어요.</div>
+    <div class="dlg-foot" style="justify-content:center">
+      <button class="btn" id="photoAskLater">나중에</button>
+      <button class="btn main" id="photoAskNow">📷 지금 사진 찍기</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="cfmDlg"><div class="dlg-in"><p id="cfmMsg" style="margin:4px 0 0;font-weight:600"></p>
   <div class="dlg-foot"><button class="btn" id="cfmNo">취소</button><button class="btn main danger" id="cfmYes" style="background:#c92a2a;border-color:#c92a2a;color:#fff">확인</button></div></div></dialog>
 <div id="toast"></div>
@@ -478,7 +493,7 @@ function renderCloset(){
 }
 function itemCard(i){
   const c=colorInfo(i.color), wc=wearCount(i.id);
-  return `<div class="item" data-id="${i.id}">
+  return `<div class="item" data-id="${i.id}">${i.needsPhoto?'<span class="need-photo">📷 사진 필요</span>':''}
     <div class="ph" style="background-image:url('${i.img}')"></div>
     <div class="meta"><div class="nm">${esc(i.name)}</div>
     <div class="muted"><span class="dot" style="background:${c.hex}"></span>${c.name} · ${CATS[i.category].label} · ${wc}회</div></div></div>`;
@@ -492,7 +507,8 @@ function openItemDlg(id){
     {id:null,img:'',name:'',category:'top',color:'화이트',warmth:3,seasons:[...WARMTH_SEASON[3]],styles:['캐주얼'],fit:'regular',length:'mid',memo:''};
   $('#itemDlgTitle').textContent = it?'옷 정보 수정':'옷 등록';
   $('#delItemBtn').style.display = it?'':'none';
-  $('#aiStatus').textContent = it?'사진을 바꾸면 다시 분석합니다.':'사진을 올리면 AI가 옷 종류와 색상을 자동으로 분석합니다.';
+  $('#aiStatus').textContent = it?.needsPhoto?'📷 위 그림을 눌러 산 옷의 실제 사진을 찍어 주세요.':it?'사진을 바꾸면 다시 분석합니다.':'사진을 올리면 AI가 옷 종류와 색상을 자동으로 분석합니다.';
+  $('#preview').classList.toggle('ask',!!it?.needsPhoto);
   fillItemForm();
   $('#itemDlg').showModal();
 }
@@ -517,8 +533,11 @@ async function onPhoto(file){
   const st=$('#aiStatus');
   try{
     const img=await fileToImage(file);
-    editing.img=resizeToDataURL(img);
+    editing.img=resizeToDataURL(img); editing.needsPhoto=false; $('#preview').classList.remove('ask');
+    const prevColor=editing.color;
     editing.color=nearestColor(dominantColor(img));
+    // 이름 앞 색상이 예전 색이면 사진 색으로 함께 바꿈 (예: 네이비 트렌치코트 → 베이지 트렌치코트)
+    if(prevColor!==editing.color && (editing.name||'').startsWith(prevColor+' ')){ editing.name=editing.color+editing.name.slice(prevColor.length); $('#fName').value=editing.name; }
     syncFormToEditing(); fillItemForm();
     st.innerHTML=`🎨 대표 색상: <b>${editing.color}</b> · 🤖 AI가 옷 종류를 분석 중… (처음 한 번은 사용 동의 창이 뜰 수 있어요)`;
     try{
@@ -551,7 +570,7 @@ async function saveItem(){
   const e=editing;
   if(!e.img){ e.img=sampleSVG(e.category,colorInfo(e.color).hex); }
   if(!e.name) e.name=`${e.color} ${CATS[e.category].label}`;
-  const data={id:e.id||uid(),img:e.img,name:e.name,category:e.category,color:e.color,warmth:e.warmth,seasons:e.seasons,styles:e.styles,fit:e.fit||'regular',length:e.length||'mid',memo:e.memo,createdAt:e.createdAt||Date.now()};
+  const data={id:e.id||uid(),img:e.img,name:e.name,category:e.category,color:e.color,warmth:e.warmth,seasons:e.seasons,styles:e.styles,fit:e.fit||'regular',length:e.length||'mid',memo:e.memo,needsPhoto:!!e.needsPhoto,createdAt:e.createdAt||Date.now()};
   const idx=state.items.findIndex(i=>i.id===data.id);
   if(idx>=0) state.items[idx]=data; else state.items.push(data);
   await saveState(); $('#itemDlg').close(); renderAll(); toast(idx>=0?'수정했어요':'옷장에 추가했어요 👕');
@@ -1044,9 +1063,23 @@ const CATS_ORDER=['top','bottom','outer','shoes','acc'];
 async function buyCandidate(key){
   const c=shopCandidates().find(x=>x.key===key); if(!c) return;
   state.items.push({id:uid(),img:candidateImg(c),name:c.name,category:c.category,color:c.color,warmth:c.warmth,seasons:[...c.seasons],
-    styles:[...c.styles],fit:c.fit,length:c.length,memo:'살 옷 추천에서 추가 (사진을 바꿔 주세요)',createdAt:Date.now()});
-  await saveState(); renderAll(); toast(`${c.name}을(를) 옷장에 추가했어요 👕`);
+    styles:[...c.styles],fit:c.fit,length:c.length,memo:'살 옷 추천에서 추가',needsPhoto:true,createdAt:Date.now()});
+  await saveState(); renderAll();
+  askPhoto(state.items[state.items.length-1]);
 }
+// 산 옷: 사진 찍기 안내 창 → 바로 카메라/사진 선택 열기
+let photoAskId=null;
+function askPhoto(item){
+  photoAskId=item.id;
+  $('#photoAskTitle').textContent=`${item.name}${josa(item.name,'을','를')} 옷장에 추가했어요`;
+  $('#photoAskDlg').showModal();
+}
+$('#photoAskLater').onclick=()=>{ $('#photoAskDlg').close(); toast('옷장에서 📷 사진 필요 표시가 있는 옷을 눌러 언제든 찍을 수 있어요'); };
+$('#photoAskNow').onclick=()=>{
+  $('#photoAskDlg').close();
+  openItemDlg(photoAskId);
+  $('#photo').click(); // 버튼을 누른 그 순간에 열어야 휴대폰에서 카메라 창이 뜸
+};
 
 /* =========================================================
    예시 데이터 (사진 없이 체험용)
