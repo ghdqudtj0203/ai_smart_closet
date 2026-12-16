@@ -7,6 +7,10 @@
 <meta name="theme-color" content="#fbf7f2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#16121b" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Fredoka:wght@600;700&display=swap">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%237c4dff'/%3E%3Cstop offset='1' stop-color='%23ff8a3d'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='url(%23g)'/%3E%3Cpath d='M32 22a5 5 0 1 1 5-5M32 22v4L12 40c-2 1.5-1 4 1.5 4h37c2.5 0 3.5-2.5 1.5-4L32 26' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
   /* ===== 색·크기 토큰 (밝은 화면 / 어두운 화면) ===== */
   :root{
@@ -43,9 +47,29 @@
   /* ===== 머리글 ===== */
   header{background:var(--bg);position:sticky;top:0;z-index:30;border-bottom:1px solid var(--line)}
   .head-in{max-width:980px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:10px}
-  .logo{margin:0;font-size:21px;font-weight:800;letter-spacing:-.6px;line-height:1.25}
-  .logo .fit{color:var(--main)}
-  .logo-sub{display:block;font-size:13px;font-weight:500;color:var(--sub);letter-spacing:0}
+  /* ===== 앱 이름 로고 ===== */
+  .logo{margin:0;display:flex;align-items:center;gap:10px;line-height:1;min-width:0}
+  .logo-mark{flex:none;width:42px;height:42px;border-radius:14px;display:grid;place-items:center;
+    background:linear-gradient(135deg,#7c4dff 0%,#b54dff 50%,#ff8a3d 100%);box-shadow:0 4px 12px rgba(124,77,255,.35);transform:rotate(-6deg)}
+  .logo-mark svg{width:28px;height:28px}
+  .logo-text{display:flex;flex-direction:column;gap:3px;min-width:0}
+  .logo-word{display:flex;align-items:flex-end;white-space:nowrap}
+  .logo-fit{font-family:Fredoka,"Pretendard Variable",sans-serif;font-weight:700;font-size:27px;letter-spacing:-.5px;margin-right:2px;
+    background:linear-gradient(120deg,var(--main) 10%,#ff6fa8 60%,var(--accent) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .logo-ttu{font-family:Jua,"Pretendard Variable",sans-serif;font-weight:400;font-size:23px;display:flex}
+  .logo-ttu span{display:inline-block;animation:bob 2.8s ease-in-out infinite}
+  .logo-ttu span:nth-child(1){color:#7c4dff}
+  .logo-ttu span:nth-child(2){color:#a24ee8;animation-delay:.12s;transform:translateY(-3px)}
+  .logo-ttu span:nth-child(3){color:#d0509f;animation-delay:.24s}
+  .logo-ttu span:nth-child(4){color:#e8665a;animation-delay:.36s;transform:translateY(-3px)}
+  .logo-ttu span:nth-child(5){color:#c2560f;animation-delay:.48s}
+  @keyframes bob{0%,70%,100%{translate:0 0}80%{translate:0 -4px}90%{translate:0 1px}}
+  @media (prefers-color-scheme:dark){
+    .logo-ttu span:nth-child(1){color:#b39dff} .logo-ttu span:nth-child(2){color:#d29bff}
+    .logo-ttu span:nth-child(3){color:#ff9ccb} .logo-ttu span:nth-child(4){color:#ffa58f} .logo-ttu span:nth-child(5){color:#ffbf80}
+  }
+  @media (prefers-reduced-motion:reduce){.logo-ttu span{animation:none}}
+  .logo-sub{display:block;font-size:12.5px;font-weight:600;color:var(--sub);letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .head-weather{margin-left:auto;font-size:14px;font-weight:700;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;white-space:nowrap}
   .menu{position:relative}
   .menu-btn{width:44px;padding:0;font-size:20px}
@@ -189,7 +213,7 @@
 
   @media (max-width:520px){
     .grid{grid-template-columns:repeat(2,1fr);gap:10px}
-    .logo{font-size:19px} .logo-sub{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+    .logo{gap:8px} .logo-mark{width:36px;height:36px;border-radius:12px} .logo-mark svg{width:24px;height:24px} .logo-fit{font-size:23px} .logo-ttu{font-size:20px} .logo-sub{font-size:11.5px;max-width:44vw}
     .head-weather{font-size:13px;padding:5px 10px}
     .sec-head h2{font-size:23px}
     .card{padding:16px}
@@ -202,7 +226,7 @@
 
 <header>
   <div class="head-in">
-    <h1 class="logo">👚 <span class="fit">fit</span>뚜루마뚜루<span class="logo-sub">오늘 뭐 입지? 여기서 끝!</span></h1>
+    <h1 class="logo"><span class="logo-mark" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M32 22a5 5 0 1 1 5-5M32 22v4L12 40c-2 1.5-1 4 1.5 4h37c2.5 0 3.5-2.5 1.5-4L32 26" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="logo-text"><span class="sr-only">fit뚜루마뚜루</span><span class="logo-word" aria-hidden="true"><span class="logo-fit">fit</span><span class="logo-ttu"><span>뚜</span><span>루</span><span>마</span><span>뚜</span><span>루</span></span></span><span class="logo-sub">오늘 뭐 입지? 여기서 끝!</span></span></h1>
     <div class="head-weather" id="headWeather" aria-live="polite">날씨 불러오는 중…</div>
     <div class="menu">
       <button class="btn menu-btn" id="menuBtn" aria-label="더보기 메뉴" aria-haspopup="true" aria-expanded="false" aria-controls="menuList">⋯</button>
