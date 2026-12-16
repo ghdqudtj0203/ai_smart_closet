@@ -34,6 +34,12 @@
   .muted{color:var(--sub);font-size:13px}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
   .item{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;cursor:pointer;transition:transform .1s;position:relative}
+  .rate{display:flex;align-items:center;gap:2px;flex-wrap:wrap;margin-top:10px}
+  .rate .star{font-size:24px;line-height:1;cursor:pointer;color:#d0d4db;padding:0 1px;user-select:none}
+  .rate .star.on{color:#f59f00}
+  .rate .rate-msg{font-size:12px;color:var(--sub);margin-left:6px}
+  .log .btn{white-space:nowrap;flex-shrink:0} .log>div[style*='flex:1']{min-width:0}
+  .log .rate{flex-wrap:nowrap;margin-top:6px} .log .rate .star{font-size:21px} .log .rate .rate-msg{display:none}
   .need-photo{position:absolute;top:6px;left:6px;background:#fff4e6;color:#a6460a;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700}
   .preview.ask{border:2px dashed var(--warn)}
   .item:hover{transform:translateY(-2px)}
@@ -345,7 +351,7 @@ const LABEL_RULES = [
 /* =========================================================
    상태 & 저장 (브라우저 IndexedDB에 저장 → 새로고침해도 유지)
    ========================================================= */
-let state = { items:[], logs:[], profile:{} };
+let state = { items:[], logs:[], profile:{}, ratings:[] };
 const DB_NAME='ai-smart-closet', STORE='kv';
 function openDB(){
   return new Promise((res,rej)=>{
@@ -362,10 +368,11 @@ async function loadState(){
       const g = db.transaction(STORE,'readonly').objectStore(STORE).get('state');
       g.onsuccess=()=>res(g.result); g.onerror=()=>rej(g.error);
     });
-    if(v && Array.isArray(v.items)) state = { items:v.items, logs:v.logs||[], profile:v.profile||{}, shopHidden:v.shopHidden||[] };
+    if(v && Array.isArray(v.items)) state = { items:v.items, logs:v.logs||[], profile:v.profile||{}, shopHidden:v.shopHidden||[], ratings:v.ratings||[] };
   }catch(e){ console.warn('불러오기 실패', e); }
 }
 async function saveState(){
+  tasteCache=null; // 평가가 바뀌면 취향을 다시 계산
   try{
     const db = await openDB();
     await new Promise((res,rej)=>{
@@ -718,12 +725,133 @@ function renderProfSummary(){
 }
 
 /* =========================================================
+   평점 기반 취향 학습
+   - 추천 코디(★1~5)와 입은 기록(★1~5)의 평가를 모아
+     옷·옷 조합·색·스타일·핏·배색·두께 취향을 계산해 다음 추천 점수에 반영
+   ========================================================= */
+let tasteCache=null;
+const SCHEME_TXT={neutral:'무채색·기본색 위주',point:'포인트 컬러 하나',tone:'비슷한 계열(톤온톤)',bold:'여러 색을 쓴 과감한 배색'};
+const pairKey=(a,b)=>a<b?a+'|'+b:b+'|'+a;
+const snapItem=i=>({id:i.id,name:i.name,category:i.category,color:i.color,styles:[...(i.styles||[])],fit:i.fit||'regular',warmth:i.warmth,img:i.img});
+const setKey=ids=>[...ids].sort().join(',');
+function lastRating(ids){ const k=setKey(ids); const r=[...(state.ratings||[])].reverse().find(x=>x.key===k); return r?r.score:0; }
+function feedbackList(){
+  const out=[];
+  (state.ratings||[]).forEach(r=>out.push({items:r.snap,score:r.score,temp:r.temp,w:1,date:r.date}));
+  state.logs.filter(l=>l.rating).forEach(l=>{ const its=l.itemIds.map(itemById).filter(Boolean); if(its.length) out.push({items:its,score:l.rating,temp:l.temp,w:1.5,date:l.date}); }); // 실제로 입어 본 평가는 더 무겁게
+  return out;
+}
+function taste(){
+  if(tasteCache) return tasteCache;
+  const fb=feedbackList(), acc={item:{},pair:{},color:{},style:{},fit:{},scheme:{}};
+  const add=(m,k,v,w)=>{ const e=m[k]||(m[k]={s:0,n:0}); e.s+=v*w; e.n+=w; };
+  let bN=0,bD=0,sum=0,wsum=0;
+  for(const f of fb){
+    const v=(f.score-3)/2, w=f.w, its=f.items; // ★3=보통(0), ★5=+1, ★1=-1
+    sum+=f.score*w; wsum+=w;
+    its.forEach(i=>{
+      add(acc.item,i.id,v,w); add(acc.color,i.color,v,w);
+      const st=i.styles||[]; st.forEach(x=>add(acc.style,x,v,w/st.length));
+      if(i.category!=='shoes'&&i.category!=='acc') add(acc.fit,i.fit||'regular',v,w);
+    });
+    for(let a=0;a<its.length;a++) for(let b=a+1;b<its.length;b++) add(acc.pair,pairKey(its[a].id,its[b].id),v,w);
+    add(acc.scheme,colorScore(its).key,v,w);
+    if(f.temp!=null){
+      const c=climate(f.temp+tempOffset());
+      const d=its.filter(i=>['top','bottom','outer','dress'].includes(i.category)).map(i=>(i.warmth||3)-(i.category==='outer'?c.outerW:c[i.category]??2));
+      if(d.length){ const md=d.reduce((x,y)=>x+y,0)/d.length; bN+=v*md*w; bD+=Math.abs(v)*w; }
+    }
+  }
+  // 평가 수가 적을 때 한두 번의 평가에 휘둘리지 않도록 0 쪽으로 당겨서 계산
+  const aff=m=>Object.fromEntries(Object.entries(m).map(([k,e])=>[k,{a:e.s/(e.n+2),n:e.n}]));
+  tasteCache={count:fb.length, avg:wsum?sum/wsum:0, item:aff(acc.item), pair:aff(acc.pair), color:aff(acc.color), style:aff(acc.style),
+    fit:aff(acc.fit), scheme:aff(acc.scheme), warmBias: fb.length>=5&&bD>=2 ? Math.max(-1,Math.min(1,bN/bD)) : 0, fb};
+  return tasteCache;
+}
+const tA=(m,k)=>(m[k]&&m[k].a)||0;
+function tasteItem(it,T){
+  if(!T.count) return 0;
+  const st=it.styles||[];
+  return tA(T.item,it.id)*4 + tA(T.color,it.color)*2 + (st.length?st.reduce((n,x)=>n+tA(T.style,x),0)/st.length:0)*2
+    + (it.category!=='shoes'&&it.category!=='acc'?tA(T.fit,it.fit||'regular'):0);
+}
+function tasteCombo(items,scheme){
+  const T=taste(), notes=[]; let s=0;
+  if(!T.count) return {s,notes};
+  const last=lastRating(items.map(i=>i.id));
+  if(last&&last<=2){ s-=15; notes.push(`지난번 ★${last}로 평가해 순위를 낮췄어요`); }
+  if(last>=4){ s+=3; notes.push(`지난번 ★${last}${last===1||last===3?'을':'를'} 준 코디`); }
+  let bestPair=null;
+  for(let a=0;a<items.length;a++) for(let b=a+1;b<items.length;b++){
+    const x=tA(T.pair,pairKey(items[a].id,items[b].id)); s+=x*4;
+    if(x>=0.25&&(!bestPair||x>bestPair.x)) bestPair={x,a:items[a],b:items[b]};
+  }
+  const sc=tA(T.scheme,scheme); s+=sc*3;
+  if(bestPair&&!(last>=4)) notes.push(`좋게 평가한 ${bestPair.a.name} + ${bestPair.b.name} 조합`);
+  const likedColor=items.map(i=>i.color).filter((c,k,arr)=>arr.indexOf(c)===k).map(c=>({c,a:tA(T.color,c)})).sort((p,q)=>q.a-p.a)[0];
+  if(likedColor&&likedColor.a>=0.2&&!colorInfo(likedColor.c).neutral) notes.push(`좋아하는 ${likedColor.c} 색`);
+  else if(likedColor&&likedColor.a>=0.3) notes.push(`좋아하는 ${likedColor.c} 색`);
+  if(sc>=0.2) notes.push(`좋아하는 '${SCHEME_TXT[scheme]}' 배색`);
+  const likedItem=items.map(i=>({i,a:tA(T.item,i.id)})).sort((p,q)=>q.a-p.a)[0];
+  if(likedItem&&likedItem.a>=0.3&&!bestPair) notes.push(`자주 높게 평가한 ${likedItem.i.name}`);
+  if(T.warmBias>=0.3) notes.push('따뜻하게 입는 취향에 맞춘 두께');
+  if(T.warmBias<=-0.3) notes.push('가볍게 입는 취향에 맞춘 두께');
+  return {s,notes};
+}
+function rateHTML(kind,target,score,label='이 코디 어때요?'){
+  return `<div class="rate" data-rkind="${kind}" data-rtarget="${esc(target)}"><span class="muted" style="margin-right:6px;white-space:nowrap">${label}</span>${
+    [1,2,3,4,5].map(n=>`<span class="star ${n<=score?'on':''}" data-star="${n}" role="button" aria-label="별 ${n}개">★</span>`).join('')}<span class="rate-msg">${score?`★${score} 저장됨`:''}</span></div>`;
+}
+async function rateFrom(star){
+  const box=star.closest('.rate'), n=+star.dataset.star, kind=box.dataset.rkind, target=box.dataset.rtarget;
+  if(kind==='rec'){
+    const ids=target.split(','), items=ids.map(itemById).filter(Boolean); if(!items.length) return;
+    const key=setKey(ids), today=ymd();
+    state.ratings=state.ratings||[];
+    const ex=state.ratings.find(r=>r.key===key&&r.date===today); // 같은 날 같은 코디는 마지막 별점으로 덮어씀
+    if(ex){ ex.score=n; ex.temp=+$('#tempRange').value; }
+    else state.ratings.push({id:uid(),key,date:today,score:n,temp:+$('#tempRange').value,style:recStyle,snap:items.map(snapItem)});
+  }else{
+    const l=state.logs.find(x=>x.id===target); if(!l) return; l.rating=n;
+  }
+  await saveState();
+  // 추천 목록은 그대로 두고 별만 갱신 (평가하는 도중에 카드 순서가 바뀌지 않게)
+  box.querySelectorAll('.star').forEach(s=>s.classList.toggle('on',+s.dataset.star<=n));
+  box.querySelector('.rate-msg').textContent=`★${n} 저장됨 · 다음 추천에 반영돼요`;
+  renderAnalysis(); renderShop();
+}
+function tasteCardHTML(){
+  const T=taste();
+  if(T.count<3) return `<div class="card"><h3>💡 내 취향 분석</h3>
+    <div class="muted">코디 추천이나 코디 기록에서 별점을 <b>3번 이상</b> 매기면 취향 분석이 나타나요. (지금 ${T.count}번)</div>
+    <div class="bar" style="margin-top:8px"><i style="width:${T.count/3*100}%"></i></div></div>`;
+  const top=(m,dir,min=0.1,minN=2)=>Object.entries(m).filter(([,e])=>e.n>=minN&&(dir>0?e.a>=min:e.a<=-min)).sort((x,y)=>dir*(y[1].a-x[1].a)).slice(0,3);
+  const chipC=([c])=>`<span class="chip"><span class="dot" style="background:${colorInfo(c).hex}"></span>${c}</span>`;
+  const likeC=top(T.color,1), hateC=top(T.color,-1), likeS=top(T.style,1), likeSch=top(T.scheme,1,0.05)[0], likeFit=top(T.fit,1,0.05)[0];
+  const best=[...T.fb].filter(f=>f.score>=4).sort((a,b)=>b.score-a.score||b.date.localeCompare(a.date)).slice(0,3);
+  const warm=T.warmBias>=0.3?'🔥 추천보다 <b>따뜻하게</b> 입는 걸 좋아해요. 앞으로 조금 더 두꺼운 옷을 추천해요.'
+    :T.warmBias<=-0.3?'🍃 추천보다 <b>가볍게</b> 입는 걸 좋아해요. 앞으로 조금 더 얇은 옷을 추천해요.':'🌡️ 추천하는 두께가 잘 맞고 있어요.';
+  const row=(t,v)=>v?`<div class="diag" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><b style="min-width:92px">${t}</b> ${v}</div>`:'';
+  return `<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">💡 내 취향 분석</h3><span class="badge">평가 ${T.count}개 · 평균 ★${T.avg.toFixed(1)}</span></div>
+    <div style="margin-top:10px">
+    ${row('좋아하는 색',likeC.length?likeC.map(chipC).join(' '):'')}
+    ${row('덜 좋아하는 색',hateC.length?hateC.map(chipC).join(' '):'')}
+    ${row('선호 스타일',likeS.map(([k])=>k).join(', '))}
+    ${row('선호 배색',likeSch?SCHEME_TXT[likeSch[0]]:'')}
+    ${row('선호 핏',likeFit?(FITS.find(f=>f[0]===likeFit[0])||[])[1]:'')}
+    <div class="diag">${warm}</div></div>
+    ${best.length?`<div class="muted" style="margin-top:10px">⭐ 높게 평가한 코디</div>${best.map(f=>`<div class="row" style="margin-top:6px;flex-wrap:nowrap"><span style="color:#f59f00;min-width:52px">${'★'.repeat(f.score)}</span><div class="thumbs">${f.items.map(i=>`<div class="ph" title="${esc(i.name)}" style="background-image:url('${i.img}')"></div>`).join('')}</div></div>`).join('')}`:''}
+    <div class="muted" style="margin-top:10px">이 취향은 코디 추천 점수에 자동으로 반영돼요. <button class="btn sm danger" data-taste-reset>취향 기록 초기화</button></div></div>`;
+}
+
+/* =========================================================
    3. 코디 추천 알고리즘
    ========================================================= */
 let recStyle='캐주얼', pinId=null, jitter=0;
 function itemScore(it,slot,c,opt){
   const why=[]; let s=0;
-  const ideal = slot==='outer'?c.outerW : c[slot] ?? 2;
+  const T=taste();
+  const ideal = (slot==='outer'?c.outerW : c[slot] ?? 2) + T.warmBias*0.8; // 따뜻하게/가볍게 입는 취향 반영
   if(slot!=='shoes' && slot!=='acc') s += 10 - 4*Math.abs(it.warmth-ideal);
   else s += 6 - 2*Math.max(0,Math.abs(it.warmth-ideal)-1);
   if((it.seasons||[]).includes(currentSeason())) s+=2;
@@ -737,15 +865,16 @@ function itemScore(it,slot,c,opt){
   if(lw && daysAgo(lw)<=1) s-=5; // 어제·오늘 입은 옷은 피하기
   if(opt.rain && (slot==='shoes'||slot==='bottom') && ['화이트','베이지'].includes(it.color)) s-=3;
   s += bodyItem(it,slot,opt.profile).s;
+  s += tasteItem(it,T);
   if(it.id===opt.pinId) s+=100;
   return s + (jitter? Math.random()*jitter : 0);
 }
 function colorScore(items){
   const cols=items.map(i=>colorInfo(i.color));
   const loud=cols.filter(c=>!c.neutral);
-  let s=0, note='';
+  let s=0, note='', key='neutral';
   if(loud.length===0){ s+=3; note='무채색·기본색 위주의 안정적인 배색'; }
-  else if(loud.length===1){ s+=5; note=`${loud[0].name} 포인트 컬러 + 기본색 조합`; }
+  else if(loud.length===1){ s+=5; key='point'; note=`${loud[0].name} 포인트 컬러 + 기본색 조합`; }
   else{
     let good=0,bad=0;
     for(let a=0;a<loud.length;a++) for(let b=a+1;b<loud.length;b++){
@@ -753,10 +882,10 @@ function colorScore(items){
       if(d<35) good++; else if(d>150) good+=0.3; else bad++;
     }
     s += good*3 - bad*3 - Math.max(0,loud.length-2)*4;
-    note = bad? '색이 다소 많아 과감한 조합' : '비슷한 계열의 톤온톤 배색';
+    note = bad? '색이 다소 많아 과감한 조합' : '비슷한 계열의 톤온톤 배색'; key = bad?'bold':'tone';
   }
   if(cols.filter(c=>c.name==='데님').length>=2){ s-=2; note+=' (청청 주의)'; }
-  return {s,note};
+  return {s,note,key};
 }
 function recommend(){
   const raw=+$('#tempRange').value, t=raw+tempOffset(), c=climate(t);
@@ -779,7 +908,9 @@ function recommend(){
     if(c.outer==='required' && !o) score-=5;
     const ids=parts.map(p=>p.i.id);
     if(pinId && !ids.includes(pinId)) continue;
-    combos.push({parts:parts.map(p=>p.i),score,col,body,ids});
+    const tc=tasteCombo(parts.map(p=>p.i),col.key);
+    score+=tc.s;
+    combos.push({parts:parts.map(p=>p.i),score,col,body,ids,taste:tc});
   }
   combos.sort((a,b)=>b.score-a.score);
   // 다양성: 이미 고른 코디와 겹치는 옷이 많으면 감점하며 3개 선택
@@ -796,11 +927,13 @@ function renderRecommend(){
   if(r.error){ box.innerHTML=`<div class="card empty">${r.error}</div>`; return; }
   if(!r.combos.length){ box.innerHTML=`<div class="card empty">조건에 맞는 조합이 없어요.</div>`; return; }
   const maxScore=r.combos[0].score;
-  box.innerHTML = (r.noOuter?`<div class="tip">🧥 체감 ${r.t}°C에는 아우터가 필요한데 등록된 아우터가 없어요.</div>`:'') +
+  const T=taste();
+  box.innerHTML = (T.count?`<div class="muted" style="margin:0 2px 10px">💡 지금까지 평가 ${T.count}개를 반영해 추천했어요. 별점을 매길수록 취향에 더 맞춰져요.</div>`:'<div class="muted" style="margin:0 2px 10px">⭐ 코디에 별점을 매기면 취향을 학습해 다음 추천에 반영해요.</div>') + (r.noOuter?`<div class="tip">🧥 체감 ${r.t}°C에는 아우터가 필요한데 등록된 아우터가 없어요.</div>`:'') +
     r.combos.map((cb,idx)=>{
       const reasons=[`🌡️ 체감 ${r.raw}°C${r.t!==r.raw?` → 내 온도 민감도 반영 ${r.t}°C`:''}(${r.c.label})에 맞는 두께`, `🎨 ${cb.col.note}`];
       const bodyNotes=[...new Set([...cb.body.notes,...cb.parts.flatMap(p=>bodyItem(p,p.category,r.opt.profile).notes)])];
       if(bodyNotes.length) reasons.push(`🧍 ${bodyNotes.slice(0,3).join(' · ')}`);
+      if(cb.taste.notes.length) reasons.push(`💡 취향 반영: ${cb.taste.notes.slice(0,2).join(' · ')}`);
       const styleHit=cb.parts.filter(p=>(p.styles||[]).includes(r.opt.style)).length;
       if(styleHit) reasons.push(`👔 '${r.opt.style}' 스타일 아이템 ${styleHit}개 포함`);
       const unused=cb.parts.filter(p=>wearCount(p.id)===0);
@@ -811,6 +944,7 @@ function renderRecommend(){
           <b>코디 ${idx+1}</b><span class="badge">추천도 ${Math.max(1,Math.round(cb.score/maxScore*100))}점</span></div>
         <div class="combo-items">${cb.parts.map(p=>`<div class="ci"><div class="ph" style="background-image:url('${p.img}')"></div>${esc(p.name)}</div>`).join('')}</div>
         <ul class="reasons">${reasons.map(x=>`<li>${x}</li>`).join('')}</ul>
+        ${rateHTML('rec',cb.ids.join(','),lastRating(cb.ids))}
         <div class="row" style="margin-top:10px"><button class="btn main sm" data-wear="${cb.ids.join(',')}">👍 오늘 이 코디로 입기</button></div>
       </div>`;
     }).join('');
@@ -836,7 +970,8 @@ function renderLogs(){
     <div class="log">
       <div style="min-width:86px"><b>${l.date.slice(5).replace('-','/')}</b><div class="muted">${['일','월','화','수','목','금','토'][new Date(l.date).getDay()]}요일${l.temp!=null?` · ${l.temp}°`:''}</div></div>
       <div style="flex:1"><div class="thumbs">${l.itemIds.map(itemById).filter(Boolean).map(i=>`<div class="ph" title="${esc(i.name)}" style="background-image:url('${i.img}')"></div>`).join('')}</div>
-        ${l.note?`<div class="muted" style="margin-top:4px">📝 ${esc(l.note)}</div>`:''}</div>
+        ${l.note?`<div class="muted" style="margin-top:4px">📝 ${esc(l.note)}</div>`:''}
+        ${rateHTML('log',l.id,l.rating||0,'만족도')}</div>
       <button class="btn sm danger" data-dellog="${l.id}">삭제</button>
     </div>`).join('') : '<div class="empty">아직 기록이 없어요.<br>코디 추천에서 <b>오늘 이 코디로 입기</b>를 누르거나, 직접 기록해 보세요.</div>';
 }
@@ -875,6 +1010,7 @@ function renderAnalysis(){
     <div class="stat"><span class="muted">총 착용 기록</span><b>${state.logs.length}회</b><span class="muted">이번 달 ${thisMonth}회</span></div>
     <div class="stat"><span class="muted">1벌당 평균 착용</span><b>${(totalWear/items.length).toFixed(1)}회</b></div>
   </div>
+  ${tasteCardHTML()}
   <div class="card"><h3>💤 잠자는 옷 (미착용 또는 30일 이상 안 입음) · ${sleeping.length}벌</h3>
     ${sleeping.length?`<div class="muted" style="margin-bottom:8px">버리거나 새로 사기 전에, 이 옷들로 코디를 먼저 받아 보세요.</div>
     <div class="grid">${sleeping.slice(0,12).map(x=>`<div><div class="item" data-id="${x.i.id}"><div class="ph" style="background-image:url('${x.i.img}')"></div>
@@ -1256,7 +1392,7 @@ document.addEventListener('click',async e=>{
       try{ const dls=await capP('downloads'); if(!dls) throw 0; await dls.save({filename:`smart-closet-backup-${ymd()}.json`,data:blob}); toast('백업 파일을 저장했어요'); }catch(err){ toast('이 화면에서는 파일 저장을 할 수 없어요'); } return;
     }
     if(a==='import') return $('#importFile').click();
-    if(a==='reset'){ if(await askConfirm('등록한 옷과 기록을 모두 지울까요? 되돌릴 수 없어요.')){ state={items:[],logs:[],profile:state.profile||{},shopHidden:[]}; pinId=null; $('#recResult').innerHTML=''; await saveState(); renderAll(); toast('초기화했어요'); } return; }
+    if(a==='reset'){ if(await askConfirm('등록한 옷과 기록을 모두 지울까요? 되돌릴 수 없어요.')){ state={items:[],logs:[],profile:state.profile||{},shopHidden:[],ratings:[]}; pinId=null; $('#recResult').innerHTML=''; await saveState(); renderAll(); toast('초기화했어요'); } return; }
   }
   if(t.id==='menuBtn'){ $('#menuList').classList.toggle('on'); return; }
   if(!t.closest('.menu')) $('#menuList').classList.remove('on');
@@ -1267,6 +1403,8 @@ document.addEventListener('click',async e=>{
     if(state.logs.some(l=>l.date===ymd() && l.itemIds.join()===ids.join())) return toast('오늘 이미 기록한 코디예요');
     await addLog(ids); toast('오늘의 코디로 기록했어요 ✅'); return;
   }
+  const star=t.closest('[data-star]'); if(star){ await rateFrom(star); return; }
+  if(t.closest('[data-taste-reset]')){ if(await askConfirm('별점 평가와 학습한 취향을 모두 지울까요?')){ state.ratings=[]; state.logs.forEach(l=>delete l.rating); await saveState(); renderAll(); toast('취향 기록을 초기화했어요'); } return; }
   const dl=t.closest('[data-dellog]'); if(dl){ if(await askConfirm('이 기록을 삭제할까요?')){ state.logs=state.logs.filter(l=>l.id!==dl.dataset.dellog); await saveState(); renderAll(); } return; }
   const pk=t.closest('[data-pick]');
   if(pk){ e.preventDefault(); const id=pk.dataset.pick; logPicked.has(id)?logPicked.delete(id):logPicked.add(id); renderLogPick(); return; }
@@ -1311,7 +1449,7 @@ $('#saveLogBtn').onclick=async()=>{
 $('#importFile').onchange=async e=>{
   const f=e.target.files[0]; if(!f) return;
   try{ const d=JSON.parse(await f.text()); if(!Array.isArray(d.items)) throw 0;
-    state={items:d.items,logs:d.logs||[],profile:d.profile||state.profile||{},shopHidden:d.shopHidden||[]}; await saveState(); renderAll(); toast('백업을 불러왔어요');
+    state={items:d.items,logs:d.logs||[],profile:d.profile||state.profile||{},shopHidden:d.shopHidden||[],ratings:d.ratings||[]}; await saveState(); renderAll(); toast('백업을 불러왔어요');
   }catch(err){ toast('올바른 백업 파일이 아니에요'); }
   e.target.value='';
 };
