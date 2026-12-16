@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI 스마트 옷장</title>
+<title>fit뚜루마뚜루</title>
 <style>
   :root{
     --bg:#f6f5f2; --card:#fff; --ink:#1f2328; --sub:#6b7280; --line:#e6e3dd;
@@ -106,7 +106,7 @@
 
 <header>
   <div class="head-in">
-    <div class="logo">👚 AI 스마트 옷장<small>가진 옷을 더 다양하게</small></div>
+    <div class="logo">👚 fit뚜루마뚜루<small>가진 옷을 더 다양하게</small></div>
     <div class="head-weather" id="headWeather">날씨 불러오는 중…</div>
     <div class="menu">
       <button class="btn sm" id="menuBtn" aria-label="메뉴">⋯</button>
@@ -356,7 +356,7 @@ const LABEL_RULES = [
    상태 & 저장 (브라우저 IndexedDB에 저장 → 새로고침해도 유지)
    ========================================================= */
 let state = { items:[], logs:[], profile:{}, ratings:[] };
-const DB_NAME='ai-smart-closet', STORE='kv';
+const DB_NAME='ai-smart-closet', STORE='kv'; // 앱 이름을 바꿔도 저장된 옷·기록이 유지되도록 저장소 이름은 그대로 둠
 function openDB(){
   return new Promise((res,rej)=>{
     const r = indexedDB.open(DB_NAME,1);
@@ -1464,7 +1464,7 @@ document.addEventListener('click',async e=>{
     if(a==='profile') return openProfDlg();
     if(a==='export'){
       const blob=new Blob([JSON.stringify(state)],{type:'application/json'});
-      try{ const dls=await capP('downloads'); if(!dls) throw 0; await dls.save({filename:`smart-closet-backup-${ymd()}.json`,data:blob}); toast('백업 파일을 저장했어요'); }catch(err){ toast('이 화면에서는 파일 저장을 할 수 없어요'); } return;
+      try{ const dls=await capP('downloads'); if(!dls) throw 0; await dls.save({filename:`fit뚜루마뚜루-백업-${ymd()}.json`,data:blob}); toast('백업 파일을 저장했어요'); }catch(err){ toast('이 화면에서는 파일 저장을 할 수 없어요'); } return;
     }
     if(a==='import') return $('#importFile').click();
     if(a==='reset'){ if(await askConfirm('등록한 옷과 기록을 모두 지울까요? 되돌릴 수 없어요.')){ state={items:[],logs:[],profile:state.profile||{},shopHidden:[],ratings:[]}; pinId=null; $('#recResult').innerHTML=''; await saveState(); renderAll(); toast('초기화했어요'); } return; }
