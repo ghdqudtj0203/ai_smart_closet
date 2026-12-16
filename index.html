@@ -4,240 +4,335 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>fit뚜루마뚜루</title>
+<meta name="theme-color" content="#fbf7f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16121b" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
+  /* ===== 색·크기 토큰 (밝은 화면 / 어두운 화면) ===== */
   :root{
-    --bg:#f6f5f2; --card:#fff; --ink:#1f2328; --sub:#6b7280; --line:#e6e3dd;
-    --main:#3b5bdb; --main-soft:#e8edff; --warn:#e8590c; --ok:#2b8a3e; --radius:14px;
+    --bg:#fbf7f2; --card:#ffffff; --card-2:#f6f1ea; --ink:#2b2233; --sub:#635b6c; --line:#e9e1d6;
+    --main:#6741d9; --main-ink:#5531c8; --main-soft:#efe9ff; --on-main:#ffffff;
+    --accent:#ff8a3d; --accent-soft:#fff0e3; --accent-ink:#9c3d08;
+    --danger:#c92a2a; --on-danger:#ffffff; --ok:#2b8a3e; --warn:#c2410c;
+    --star:#e67700; --star-off:#8b8397; --focus:#ff7a1a;
+    --ph:#f3eee7; --shadow:0 1px 2px rgba(43,34,51,.05),0 6px 20px rgba(43,34,51,.07);
+    --radius:20px; --nav-h:68px;
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#16121b; --card:#211b28; --card-2:#2b2434; --ink:#f4eff8; --sub:#bbb2c6; --line:#3a3145;
+      --main:#ab8eff; --main-ink:#c7b4ff; --main-soft:#30264a; --on-main:#140f1c;
+      --accent:#ff9f5a; --accent-soft:#3b2718; --accent-ink:#ffc79b;
+      --danger:#ff8a8a; --on-danger:#1a0d0d; --ok:#69db7c; --warn:#ffa94d;
+      --star:#ffb84d; --star-off:#857c92; --focus:#ffb84d;
+      --ph:#2d2636; --shadow:0 1px 2px rgba(0,0,0,.35),0 6px 20px rgba(0,0,0,.3);
+      color-scheme:dark;
+    }
   }
   *{box-sizing:border-box}
-  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5}
-  header{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
-  .head-in{max-width:980px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px}
-  .logo{font-weight:800;font-size:18px}
-  .logo small{font-weight:500;color:var(--sub);font-size:12px;margin-left:6px}
-  .head-weather{margin-left:auto;font-size:13px;color:var(--sub);white-space:nowrap}
-  nav{max-width:980px;margin:0 auto;display:flex;gap:4px;padding:0 12px}
-  nav button{flex:1;border:0;background:none;padding:10px 4px;font-size:14px;color:var(--sub);border-bottom:3px solid transparent;cursor:pointer;font-weight:600}
-  nav button.on{color:var(--main);border-color:var(--main)}
-  main{max-width:980px;margin:0 auto;padding:16px 16px 90px}
-  section{display:none} section.on{display:block}
-  h2{font-size:17px;margin:4px 0 12px}
-  h3{font-size:15px;margin:0 0 8px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:14px}
-  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-  .btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 14px;font-size:14px;cursor:pointer;font-weight:600;color:var(--ink)}
-  .btn.main{background:var(--main);border-color:var(--main);color:#fff}
-  .btn.danger{color:#c92a2a;border-color:#ffc9c9}
-  .btn.sm{padding:5px 10px;font-size:13px}
-  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;user-select:none}
-  .chip.on{background:var(--main-soft);border-color:var(--main);color:var(--main);font-weight:700}
-  .muted{color:var(--sub);font-size:13px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
-  .item{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;cursor:pointer;transition:transform .1s;position:relative}
-  .rate{display:flex;align-items:center;gap:2px;flex-wrap:wrap;margin-top:10px}
-  .rate .star{font-size:24px;line-height:1;cursor:pointer;color:#d0d4db;padding:0 1px;user-select:none}
-  .rate .star.on{color:#f59f00}
-  .rate .rate-msg{font-size:12px;color:var(--sub);margin-left:6px}
-  .log .btn{white-space:nowrap;flex-shrink:0} .log>div[style*='flex:1']{min-width:0}
-  .log .rate{flex-wrap:nowrap;margin-top:6px} .log .rate .star{font-size:21px} .log .rate .rate-msg{display:none}
-  .fb{margin-top:6px}
-  .fb-text{font-size:13px;background:#f8f9fa;border-radius:8px;padding:6px 8px;word-break:break-all}
-  .fb-tags{font-size:12px;color:var(--main);margin-top:4px}
-  .fb textarea{font:inherit;width:100%;border:1px solid var(--line);border-radius:10px;padding:8px;resize:vertical;background:#fff}
-  .need-photo{position:absolute;top:6px;left:6px;background:#fff4e6;color:#a6460a;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700}
-  .preview.ask{border:2px dashed var(--warn)}
-  .item:hover{transform:translateY(-2px)}
-  .item .ph{aspect-ratio:1/1;background:#f1efea center/contain no-repeat}
-  .item .meta{padding:8px 10px}
-  .item .nm{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .dot{display:inline-block;width:11px;height:11px;border-radius:50%;border:1px solid rgba(0,0,0,.2);vertical-align:-1px;margin-right:4px}
-  .fab{position:fixed;right:20px;bottom:20px;border-radius:999px;padding:14px 20px;font-size:15px;box-shadow:0 6px 20px rgba(59,91,219,.35);z-index:20}
-  .empty{text-align:center;padding:40px 10px;color:var(--sub)}
-  select,input[type=text],input[type=date],textarea{font:inherit;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;width:100%}
-  label.f{display:block;font-size:13px;font-weight:700;margin:12px 0 6px}
-  dialog{border:0;border-radius:18px;padding:0;width:min(560px,94vw);max-height:92vh}
-  dialog::backdrop{background:rgba(0,0,0,.4)}
-  .dlg-in{padding:18px;overflow:auto;max-height:92vh}
-  .dlg-foot{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
-  .preview{width:100%;aspect-ratio:4/3;background:#f1efea center/contain no-repeat;border-radius:12px;border:1px dashed #cfcac0;display:flex;align-items:center;justify-content:center;color:var(--sub);cursor:pointer}
-  .ai-status{font-size:13px;margin-top:8px;padding:8px 10px;border-radius:10px;background:#f8f9fa}
-  .swatches{display:flex;flex-wrap:wrap;gap:6px}
-  .sw{width:30px;height:30px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer;position:relative}
-  .sw.on{box-shadow:0 0 0 3px var(--main)}
-  .weather{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
-  .w-temp{font-size:40px;font-weight:800;line-height:1}
-  .w-emoji{font-size:40px}
-  .tip{background:#fff4e6;color:#a6460a;border-radius:10px;padding:8px 12px;font-size:13px;margin-top:10px}
-  .combo{border:1px solid var(--line);border-radius:var(--radius);padding:12px;margin-bottom:12px;background:#fff}
-  .combo-items{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
-  .combo-items .ci{flex:0 0 96px;text-align:center;font-size:12px}
-  .combo-items .ci .ph{width:96px;height:96px;border-radius:10px;background:#f1efea center/contain no-repeat;border:1px solid var(--line)}
-  .reasons{margin:8px 0 0;padding-left:18px;font-size:13px;color:#444}
-  .badge{display:inline-block;background:var(--main-soft);color:var(--main);border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700}
-  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
-  .stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
-  .stat b{display:block;font-size:24px}
-  .bar{height:10px;background:#eef0f4;border-radius:6px;overflow:hidden}
-  .bar>i{display:block;height:100%;background:var(--main)}
-  .barrow{display:grid;grid-template-columns:70px 1fr 40px;gap:8px;align-items:center;font-size:13px;margin:6px 0}
-  .loglist .log{display:flex;gap:12px;align-items:flex-start;border-bottom:1px solid var(--line);padding:10px 0}
-  .loglist .log:last-child{border:0}
-  .thumbs{display:flex;gap:6px;flex-wrap:wrap}
-  .thumbs .ph{width:52px;height:52px;border-radius:8px;background:#f1efea center/contain no-repeat;border:1px solid var(--line)}
-  .pick{position:relative}
-  .pick input{position:absolute;top:6px;left:6px;width:18px;height:18px;z-index:2}
-  .pick.on .item{outline:3px solid var(--main)}
-  input[type=range]{width:100%}
-  #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:100}
-  #toast.on{opacity:.95}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+    background:var(--bg);color:var(--ink);font-size:16px;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}
+  button,input,select,textarea{font:inherit;color:inherit}
+  :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  .skip{position:absolute;left:12px;top:-80px;z-index:200;background:var(--main);color:var(--on-main);padding:10px 16px;border-radius:12px;font-weight:700;text-decoration:none}
+  .skip:focus{top:12px}
+
+  /* ===== 머리글 ===== */
+  header{background:var(--bg);position:sticky;top:0;z-index:30;border-bottom:1px solid var(--line)}
+  .head-in{max-width:980px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:10px}
+  .logo{margin:0;font-size:21px;font-weight:800;letter-spacing:-.6px;line-height:1.25}
+  .logo .fit{color:var(--main)}
+  .logo-sub{display:block;font-size:13px;font-weight:500;color:var(--sub);letter-spacing:0}
+  .head-weather{margin-left:auto;font-size:14px;font-weight:700;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;white-space:nowrap}
   .menu{position:relative}
-  .menu-list{position:absolute;right:0;top:110%;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.12);display:none;min-width:180px;overflow:hidden}
+  .menu-btn{width:44px;padding:0;font-size:20px}
+  .menu-list{position:absolute;right:0;top:calc(100% + 6px);background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);display:none;min-width:230px;overflow:hidden;padding:6px;z-index:40}
   .menu-list.on{display:block}
-  .menu-list button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 14px;font-size:14px;cursor:pointer}
-  .menu-list button:hover{background:#f6f5f2}
-  .shop-card{display:flex;gap:12px;align-items:flex-start}
-  .shop-card .ph{flex:0 0 96px;width:96px;height:96px;border-radius:10px;background:#f1efea center/contain no-repeat;border:1px solid var(--line)}
+  .menu-list button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 14px;font-size:15px;cursor:pointer;border-radius:12px;min-height:44px}
+  .menu-list button:hover{background:var(--card-2)}
+  .menu-list .danger-text{color:var(--danger);font-weight:700}
+
+  /* ===== 아래쪽 탭 막대 ===== */
+  nav#tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);border-top:1px solid var(--line);
+    display:flex;justify-content:center;padding:4px 4px calc(4px + env(safe-area-inset-bottom));box-shadow:0 -4px 20px rgba(43,34,51,.07)}
+  nav#tabs button{flex:1;max-width:128px;border:0;background:none;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    font-size:13px;font-weight:600;color:var(--sub);cursor:pointer;border-radius:16px;padding:4px 2px}
+  nav#tabs .ic{font-size:22px;line-height:1;width:52px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:999px;transition:background .15s}
+  nav#tabs button[aria-current="page"]{color:var(--main-ink);font-weight:800}
+  nav#tabs button[aria-current="page"] .ic{background:var(--main-soft)}
+
+  /* ===== 본문 ===== */
+  main{max-width:980px;margin:0 auto;padding:18px 16px calc(var(--nav-h) + 110px)}
+  section{display:none} section.on{display:block;animation:fade .2s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .sec-head{margin:4px 2px 16px;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .sec-head h2{font-size:25px;font-weight:800;letter-spacing:-.6px;margin:0;line-height:1.3}
+  .sec-head h2:focus{outline:none}
+  .sec-head p{margin:2px 0 0;color:var(--sub);font-size:15px}
+  h2{font-size:21px;margin:0 0 12px;letter-spacing:-.4px}
+  h3{font-size:17px;margin:0 0 10px;letter-spacing:-.3px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:14px;box-shadow:var(--shadow)}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .muted{color:var(--sub);font-size:14px}
+  .empty{text-align:center;padding:36px 12px;color:var(--sub)}
+  .diag{margin:6px 0;font-size:15px}
+
+  /* ===== 버튼·칩 ===== */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border:1.5px solid var(--line);background:var(--card);border-radius:999px;
+    padding:8px 18px;font-size:15px;cursor:pointer;font-weight:700;color:var(--ink);text-decoration:none;transition:transform .08s,background .15s,filter .15s}
+  .btn:hover{background:var(--card-2)}
+  .btn:active{transform:scale(.97)}
+  .btn.main{background:var(--main);border-color:var(--main);color:var(--on-main)}
+  .btn.main:hover{filter:brightness(1.07)}
+  .btn.danger{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 40%,var(--line))}
+  .btn.danger-fill{background:var(--danger);border-color:var(--danger);color:var(--on-danger)}
+  .btn.sm{min-height:38px;padding:6px 14px;font-size:14px}
+  [hidden]{display:none!important}
+  .chip{display:inline-flex;align-items:center;gap:4px;min-height:40px;border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:7px 14px;
+    font-size:14px;font-weight:600;color:var(--ink);cursor:pointer;user-select:none;transition:background .15s,border-color .15s}
+  button.chip:hover,label.chip:hover{border-color:var(--main)}
+  .chip.on{background:var(--main-soft);border-color:var(--main);color:var(--main-ink);font-weight:800}
+  .chip.on::before{content:"✓";font-weight:900}
+  .chip.static{cursor:default;min-height:34px;padding:4px 12px}
+  .chip.static.on::before{content:none}
+  label.chip:focus-within{outline:3px solid var(--focus);outline-offset:2px}
+  .unpin{border:0;background:none;font-weight:900;cursor:pointer;min-width:32px;min-height:32px;border-radius:50%;color:inherit;margin-right:-8px}
+  .badge{display:inline-block;background:var(--main-soft);color:var(--main-ink);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:800}
+
+  /* ===== 옷 카드 ===== */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+  .item{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;cursor:pointer;transition:transform .12s;position:relative;box-shadow:var(--shadow)}
+  .item:hover{transform:translateY(-2px)}
+  .item:focus-visible{outline-offset:3px}
+  .item .ph{aspect-ratio:1/1;background:var(--ph) center/contain no-repeat}
+  .item .meta{padding:10px 12px 12px}
+  .item .nm{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .item .muted{font-size:13px}
+  .need-photo{position:absolute;top:8px;left:8px;background:var(--accent-soft);color:var(--accent-ink);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:800}
+  .dot{display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid rgba(0,0,0,.25);vertical-align:-1px;margin-right:5px}
+  .fab{position:fixed;right:16px;bottom:calc(var(--nav-h) + 16px + env(safe-area-inset-bottom));min-height:56px;padding:12px 22px;font-size:16px;
+    box-shadow:0 8px 24px color-mix(in srgb,var(--main) 40%,transparent);z-index:25}
+
+  /* ===== 입력칸·대화상자 ===== */
+  select,input[type=text],input[type=date],textarea{min-height:44px;border:1.5px solid var(--line);border-radius:14px;padding:9px 12px;background:var(--card);width:100%;font-size:16px}
+  select:focus-visible,input:focus-visible,textarea:focus-visible{border-color:var(--main)}
+  textarea{resize:vertical}
+  input[type=range]{width:100%;accent-color:var(--main);min-height:32px}
+  .f{display:block;font-size:15px;font-weight:800;margin:16px 0 8px}
+  dialog{border:0;border-radius:24px;padding:0;width:min(560px,94vw);max-height:92vh;background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+  dialog::backdrop{background:rgba(22,18,27,.55)}
+  .dlg-in{padding:22px;overflow:auto;max-height:92vh}
+  .dlg-in h2{margin-top:0}
+  .dlg-foot{display:flex;gap:8px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}
+  .preview{width:100%;aspect-ratio:4/3;background:var(--ph) center/contain no-repeat;border-radius:18px;border:2px dashed var(--line);display:flex;align-items:center;justify-content:center;
+    color:var(--sub);cursor:pointer;font-size:16px;font-weight:700}
+  .preview.ask{border-color:var(--accent)}
+  .ai-status{font-size:14px;margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--card-2)}
+  .swatches{display:flex;flex-wrap:wrap;gap:8px}
+  .sw{width:40px;height:40px;border-radius:50%;border:3px solid var(--card);box-shadow:0 0 0 1.5px var(--line);cursor:pointer;padding:0;position:relative}
+  .sw.on{box-shadow:0 0 0 3px var(--main)}
+  .sw.on::after{content:"✓";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000}
+  .pick{position:relative;display:block}
+  .pick input{position:absolute;top:8px;left:8px;width:22px;height:22px;z-index:2;accent-color:var(--main)}
+  .pick.on .item{outline:3px solid var(--main);outline-offset:-3px}
+
+  /* ===== 날씨·코디 ===== */
+  .weather{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  .w-temp{font-size:44px;font-weight:800;line-height:1;letter-spacing:-1px}
+  .w-emoji{font-size:44px}
+  .tip{background:var(--accent-soft);color:var(--accent-ink);border-radius:14px;padding:10px 14px;font-size:14px;font-weight:600;margin-top:10px}
+  .combo{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:14px;box-shadow:var(--shadow)}
+  .combo-items{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 6px;scroll-snap-type:x mandatory;border-radius:12px}
+  .combo-items .ci{flex:0 0 104px;text-align:center;font-size:13px;font-weight:600;scroll-snap-align:start}
+  .combo-items .ci .ph{width:104px;height:104px;border-radius:16px;background:var(--ph) center/contain no-repeat;margin-bottom:4px}
+  .reasons{margin:10px 0 0;padding-left:20px;font-size:14px}
+  .reasons li{margin:3px 0}
+
+  /* ===== 별점·피드백 ===== */
+  .rate{display:flex;align-items:center;flex-wrap:wrap;margin-top:12px}
+  .rate .star{font-size:26px;line-height:1;cursor:pointer;color:var(--star-off);background:none;border:0;padding:6px 3px;min-width:36px;min-height:40px;border-radius:10px;transition:transform .1s}
+  .rate .star.on{color:var(--star)}
+  .rate .star:hover{transform:scale(1.12)}
+  .rate .rate-msg{font-size:13px;color:var(--sub);margin-left:6px}
+  .fb{margin-top:8px}
+  .fb-text{font-size:14px;background:var(--card-2);border-radius:12px;padding:8px 10px;word-break:break-all}
+  .fb-tags{font-size:13px;color:var(--main-ink);margin-top:6px;font-weight:600}
+  .taste-stars{color:var(--star);min-width:64px}
+
+  /* ===== 기록·분석·쇼핑 ===== */
+  .loglist .log{display:flex;gap:12px;align-items:flex-start;border-bottom:1px solid var(--line);padding:14px 0}
+  .loglist .log:first-child{padding-top:2px}
+  .loglist .log:last-child{border:0;padding-bottom:2px}
+  .log .btn{white-space:nowrap;flex-shrink:0}
+  .log>div[style*='flex:1']{min-width:0}
+  .log .rate{flex-wrap:nowrap;margin-top:6px}
+  .log .rate .star{font-size:22px;min-width:30px;padding:6px 1px}
+  .log .rate .rate-msg{display:none}
+  .thumbs{display:flex;gap:6px;flex-wrap:wrap}
+  .thumbs .ph{width:56px;height:56px;border-radius:12px;background:var(--ph) center/contain no-repeat}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;box-shadow:var(--shadow)}
+  .stat b{display:block;font-size:26px;letter-spacing:-.5px}
+  .bar{height:12px;background:var(--card-2);border-radius:999px;overflow:hidden}
+  .bar>i{display:block;height:100%;background:var(--main);border-radius:999px}
+  .barrow{display:grid;grid-template-columns:84px 1fr 44px;gap:8px;align-items:center;font-size:14px;margin:8px 0}
+  .shop-card{display:flex;gap:14px;align-items:flex-start}
+  .shop-card .ph{flex:0 0 96px;width:96px;height:96px;border-radius:16px;background:var(--ph) center/contain no-repeat}
   .shop-card .body{flex:1;min-width:0}
-  .diag{margin:4px 0;font-size:14px}
-  @media (max-width:520px){ .head-weather{display:none} .grid{grid-template-columns:repeat(2,1fr)} nav button{font-size:12.5px;padding:10px 1px;white-space:nowrap;letter-spacing:-.3px} nav{gap:0;padding:0 6px} }
+
+  #toast{position:fixed;left:50%;bottom:calc(var(--nav-h) + 88px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);
+    padding:12px 18px;border-radius:14px;font-size:15px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:100;max-width:min(92vw,420px);text-align:center}
+  #toast.on{opacity:1}
+
+  @media (max-width:520px){
+    .grid{grid-template-columns:repeat(2,1fr);gap:10px}
+    .logo{font-size:19px} .logo-sub{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+    .head-weather{font-size:13px;padding:5px 10px}
+    .sec-head h2{font-size:23px}
+    .card{padding:16px}
+  }
+  @media (prefers-reduced-motion:reduce){ *,*::before,*::after{animation:none!important;transition:none!important} }
 </style>
 </head>
 <body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
 
 <header>
   <div class="head-in">
-    <div class="logo">👚 fit뚜루마뚜루<small>가진 옷을 더 다양하게</small></div>
-    <div class="head-weather" id="headWeather">날씨 불러오는 중…</div>
+    <h1 class="logo">👚 <span class="fit">fit</span>뚜루마뚜루<span class="logo-sub">오늘 뭐 입지? 여기서 끝!</span></h1>
+    <div class="head-weather" id="headWeather" aria-live="polite">날씨 불러오는 중…</div>
     <div class="menu">
-      <button class="btn sm" id="menuBtn" aria-label="메뉴">⋯</button>
+      <button class="btn menu-btn" id="menuBtn" aria-label="더보기 메뉴" aria-haspopup="true" aria-expanded="false" aria-controls="menuList">⋯</button>
       <div class="menu-list" id="menuList">
         <button data-act="profile">🧍 내 체형 설정</button>
-        <button data-act="men">남성 겨울 옷 20벌 넣기</button>
-        <button data-act="sample">예시 옷 넣어보기</button>
-        <button data-act="export">백업 파일 내보내기</button>
-        <button data-act="import">백업 파일 가져오기</button>
-        <button data-act="reset" style="color:#c92a2a">전체 초기화</button>
+        <button data-act="men">🧥 남성 겨울 옷 20벌 넣기</button>
+        <button data-act="sample">👕 예시 옷 넣어보기</button>
+        <button data-act="export">💾 백업 파일 내보내기</button>
+        <button data-act="import">📂 백업 파일 가져오기</button>
+        <button data-act="reset" class="danger-text">🗑️ 전체 초기화</button>
       </div>
       <input type="file" id="importFile" accept="application/json" hidden>
     </div>
   </div>
-  <nav id="tabs">
-    <button data-tab="closet" class="on">디지털 옷장</button>
-    <button data-tab="recommend">코디 추천</button>
-    <button data-tab="log">코디 기록</button>
-    <button data-tab="analysis">옷장 분석</button>
-    <button data-tab="shop">살 옷 추천</button>
-  </nav>
 </header>
 
-<main>
+<nav id="tabs" aria-label="주요 메뉴">
+  <button data-tab="closet" class="on" aria-current="page"><span class="ic" aria-hidden="true">👚</span>옷장</button>
+  <button data-tab="recommend"><span class="ic" aria-hidden="true">✨</span>코디 추천</button>
+  <button data-tab="log"><span class="ic" aria-hidden="true">📅</span>기록</button>
+  <button data-tab="analysis"><span class="ic" aria-hidden="true">📊</span>분석</button>
+  <button data-tab="shop"><span class="ic" aria-hidden="true">🛍️</span>쇼핑</button>
+</nav>
+
+<main id="main">
   <!-- 1. 디지털 옷장 -->
-  <section id="closet" class="on">
+  <section id="closet" class="on" aria-labelledby="h-closet">
+    <div class="sec-head"><div><h2 id="h-closet" tabindex="-1">내 옷장</h2><p>가진 옷을 한눈에 보고, 눌러서 고칠 수 있어요.</p></div></div>
     <div class="card">
-      <div class="row" id="catFilter"></div>
-      <div class="row" style="margin-top:10px">
-        <select id="colorFilter" style="width:auto"></select>
-        <select id="seasonFilter" style="width:auto"></select>
-        <select id="sortSel" style="width:auto">
+      <div class="row" id="catFilter" role="group" aria-label="종류로 보기"></div>
+      <div class="row" style="margin-top:12px">
+        <select id="colorFilter" style="width:auto" aria-label="색상으로 보기"></select>
+        <select id="seasonFilter" style="width:auto" aria-label="계절로 보기"></select>
+        <select id="sortSel" style="width:auto" aria-label="정렬">
           <option value="new">최근 등록순</option>
           <option value="most">많이 입은 순</option>
           <option value="least">적게 입은 순</option>
         </select>
-        <span class="muted" id="closetCount"></span>
+        <span class="muted" id="closetCount" aria-live="polite"></span>
       </div>
     </div>
     <div class="grid" id="closetGrid"></div>
   </section>
 
   <!-- 2. 코디 추천 -->
-  <section id="recommend">
+  <section id="recommend" aria-labelledby="h-recommend">
+    <div class="sec-head"><div><h2 id="h-recommend" tabindex="-1">오늘 뭐 입지?</h2><p>날씨와 내 체형·취향에 맞춰 코디를 골라 드려요.</p></div></div>
     <div class="card">
-      <h3>오늘의 날씨</h3>
+      <h3>☀️ 오늘의 날씨</h3>
       <div class="weather" id="weatherBox"><span class="muted">날씨 불러오는 중…</span></div>
-      <label class="f">추천 기준 체감온도: <span id="tempVal"></span>°C <span class="muted">(밀어서 직접 조정할 수 있어요)</span></label>
+      <label class="f" for="tempRange">추천 기준 체감온도: <span id="tempVal"></span>°C <span class="muted" style="font-weight:500">(밀어서 직접 조정할 수 있어요)</span></label>
       <input type="range" id="tempRange" min="-15" max="38" step="1" value="15">
-      <div id="weatherTip"></div>
+      <div id="weatherTip" aria-live="polite"></div>
     </div>
     <div class="card">
       <div class="row" style="justify-content:space-between"><h3 style="margin:0">🧍 내 체형</h3><button class="btn sm" data-act="profile">설정</button></div>
       <div class="muted" id="profSummary" style="margin-top:6px"></div>
     </div>
     <div class="card">
-      <h3>스타일 / 외출 목적</h3>
-      <div class="row" id="styleChips"></div>
+      <h3 id="h-style">👔 스타일 · 외출 목적</h3>
+      <div class="row" id="styleChips" role="group" aria-labelledby="h-style"></div>
       <div class="row" style="margin-top:12px">
-        <label class="chip" id="unusedChip"><input type="checkbox" id="preferUnused" hidden> 💤 잘 안 입은 옷 우선</label>
+        <label class="chip" id="unusedChip"><input type="checkbox" id="preferUnused" class="sr-only"> 💤 잘 안 입은 옷 우선</label>
         <span id="pinBox"></span>
       </div>
-      <div class="row" style="margin-top:14px">
+      <div class="row" style="margin-top:16px">
         <button class="btn main" id="recBtn">✨ 코디 추천받기</button>
         <button class="btn" id="reRecBtn">🔄 다른 코디 보기</button>
       </div>
     </div>
-    <div id="recResult"></div>
+    <div id="recResult" aria-live="polite"></div>
   </section>
 
   <!-- 3. 코디 기록 -->
-  <section id="log">
-    <div class="row" style="justify-content:space-between;margin-bottom:12px">
-      <h2 style="margin:0">착용 기록</h2>
-      <button class="btn main" id="addLogBtn">+ 직접 기록하기</button>
-    </div>
+  <section id="log" aria-labelledby="h-log">
+    <div class="sec-head"><div><h2 id="h-log" tabindex="-1">코디 기록</h2><p>입은 옷과 만족도를 남기면 추천이 똑똑해져요.</p></div>
+      <button class="btn main" id="addLogBtn">+ 직접 기록하기</button></div>
     <div class="card loglist" id="logList"></div>
   </section>
 
   <!-- 4. 옷장 분석 -->
-  <section id="analysis">
+  <section id="analysis" aria-labelledby="h-analysis">
+    <div class="sec-head"><div><h2 id="h-analysis" tabindex="-1">옷장 분석</h2><p>내 옷장 습관과 취향을 살펴봐요.</p></div></div>
     <div id="analysisBox"></div>
   </section>
 
   <!-- 5. 살 옷 추천 -->
-  <section id="shop">
-    <div class="card">
-      <h3>🛍️ 살 옷 추천</h3>
-      <div class="muted">가진 옷과 내 체형을 바탕으로, 사면 코디가 가장 많이 늘어나는 옷을 골라 드려요.</div>
-      <div class="row" id="shopSeason" style="margin-top:10px"></div>
-    </div>
+  <section id="shop" aria-labelledby="h-shop">
+    <div class="sec-head"><div><h2 id="h-shop" tabindex="-1">살 옷 추천</h2><p>가진 옷과 내 체형을 바탕으로, 사면 코디가 가장 많이 늘어나는 옷이에요.</p></div></div>
+    <div class="row" id="shopSeason" role="group" aria-label="계절 고르기" style="margin:0 2px 14px"></div>
     <div class="card" id="shopDiag"></div>
     <div id="shopList"></div>
   </section>
 </main>
 
-<button class="btn main fab" id="fab">+ 옷 등록</button>
+<button class="btn main fab" id="fab">＋ 옷 등록</button>
 
 <!-- 옷 등록/수정 -->
 <dialog id="itemDlg">
   <form method="dialog" class="dlg-in" id="itemForm">
     <h2 id="itemDlgTitle">옷 등록</h2>
-    <div class="preview" id="preview">📷 눌러서 옷 사진 선택 / 촬영</div>
+    <button type="button" class="preview" id="preview">📷 눌러서 옷 사진 선택 / 촬영</button>
     <input type="file" id="photo" accept="image/*" hidden>
     <div class="ai-status" id="aiStatus">사진을 올리면 AI가 옷 종류와 색상을 자동으로 분석합니다.</div>
 
-    <label class="f">이름</label>
+    <label class="f" for="fName">이름</label>
     <input type="text" id="fName" placeholder="예: 흰색 옥스포드 셔츠" maxlength="40">
 
-    <label class="f">종류</label>
+    <label class="f" for="fCat">종류</label>
     <select id="fCat"></select>
 
-    <label class="f">색상 <span class="muted" id="fColorName"></span></label>
-    <div class="swatches" id="fColors"></div>
+    <div class="f" id="lblColor">색상 <span class="muted" id="fColorName"></span></div>
+    <div class="swatches" id="fColors" role="group" aria-labelledby="lblColor"></div>
 
-    <label class="f">두께: <span id="fWarmthTxt"></span></label>
+    <label class="f" for="fWarmth">두께: <span id="fWarmthTxt"></span></label>
     <input type="range" id="fWarmth" min="1" max="5" step="1" value="3">
 
-    <label class="f">핏</label>
-    <div class="row" id="fFits"></div>
+    <div class="f" id="lblFit">핏</div>
+    <div class="row" id="fFits" role="group" aria-labelledby="lblFit"></div>
 
-    <div id="fLenWrap"><label class="f">기장</label>
-    <div class="row" id="fLens"></div></div>
+    <div id="fLenWrap"><div class="f" id="lblLen">기장</div>
+    <div class="row" id="fLens" role="group" aria-labelledby="lblLen"></div></div>
 
-    <label class="f">계절</label>
-    <div class="row" id="fSeasons"></div>
+    <div class="f" id="lblSeason">계절</div>
+    <div class="row" id="fSeasons" role="group" aria-labelledby="lblSeason"></div>
 
-    <label class="f">스타일</label>
-    <div class="row" id="fStyles"></div>
+    <div class="f" id="lblStyle">스타일</div>
+    <div class="row" id="fStyles" role="group" aria-labelledby="lblStyle"></div>
 
-    <label class="f">메모</label>
+    <label class="f" for="fMemo">메모</label>
     <input type="text" id="fMemo" placeholder="예: 세탁 시 뒤집어서" maxlength="80">
 
     <div class="dlg-foot">
@@ -252,11 +347,11 @@
 <dialog id="logDlg">
   <div class="dlg-in">
     <h2>착용 기록 추가</h2>
-    <label class="f">날짜</label>
+    <label class="f" for="logDate">날짜</label>
     <input type="date" id="logDate">
-    <label class="f">입은 옷 선택</label>
-    <div class="grid" id="logPick" style="grid-template-columns:repeat(auto-fill,minmax(100px,1fr))"></div>
-    <label class="f">메모</label>
+    <div class="f" id="lblPick">입은 옷 선택</div>
+    <div class="grid" id="logPick" role="group" aria-labelledby="lblPick" style="grid-template-columns:repeat(auto-fill,minmax(100px,1fr))"></div>
+    <label class="f" for="logNote">메모</label>
     <input type="text" id="logNote" placeholder="예: 발표 날" maxlength="60">
     <div class="dlg-foot">
       <button class="btn" id="cancelLogBtn">취소</button>
@@ -282,7 +377,7 @@
 <!-- 산 옷 사진 찍기 안내 -->
 <dialog id="photoAskDlg">
   <div class="dlg-in" style="text-align:center">
-    <div style="font-size:44px">📷</div>
+    <div style="font-size:44px" aria-hidden="true">📷</div>
     <h2 id="photoAskTitle" style="margin:6px 0"></h2>
     <div class="muted">실제 옷 사진을 찍어 두면 옷장과 코디 추천에서 한눈에 알아볼 수 있고, 색상도 실제 옷에 맞게 자동으로 바뀌어요.</div>
     <div class="dlg-foot" style="justify-content:center">
@@ -293,8 +388,8 @@
 </dialog>
 
 <dialog id="cfmDlg"><div class="dlg-in"><p id="cfmMsg" style="margin:4px 0 0;font-weight:600"></p>
-  <div class="dlg-foot"><button class="btn" id="cfmNo">취소</button><button class="btn main danger" id="cfmYes" style="background:#c92a2a;border-color:#c92a2a;color:#fff">확인</button></div></div></dialog>
-<div id="toast"></div>
+  <div class="dlg-foot"><button class="btn" id="cfmNo">취소</button><button class="btn danger-fill" id="cfmYes">확인</button></div></div></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script>
 /* =========================================================
@@ -492,7 +587,7 @@ function askConfirm(msg){
 let closetCat='all';
 function renderCloset(){
   $('#catFilter').innerHTML = [['all','전체','🗂️'],...Object.entries(CATS).map(([k,v])=>[k,v.label,v.icon])]
-    .map(([k,l,ic])=>`<span class="chip ${closetCat===k?'on':''}" data-cat="${k}">${ic} ${l} (${k==='all'?state.items.length:state.items.filter(i=>i.category===k).length})</span>`).join('');
+    .map(([k,l,ic])=>`<button type="button" class="chip ${closetCat===k?'on':''}" aria-pressed="${(closetCat===k)?'true':'false'}" data-cat="${k}">${ic} ${l} (${k==='all'?state.items.length:state.items.filter(i=>i.category===k).length})</button>`).join('');
   const cf=$('#colorFilter').value, sf=$('#seasonFilter').value, sort=$('#sortSel').value;
   let list=state.items.filter(i=>(closetCat==='all'||i.category===closetCat)&&(!cf||i.color===cf)&&(!sf||(i.seasons||[]).includes(sf)));
   if(sort==='new') list.sort((a,b)=>b.createdAt-a.createdAt);
@@ -504,8 +599,8 @@ function renderCloset(){
 }
 function itemCard(i){
   const c=colorInfo(i.color), wc=wearCount(i.id);
-  return `<div class="item" data-id="${i.id}">${i.needsPhoto?'<span class="need-photo">📷 사진 필요</span>':''}
-    <div class="ph" style="background-image:url('${i.img}')"></div>
+  return `<div class="item" data-id="${i.id}" role="button" tabindex="0" aria-label="${esc(i.name)}${i.needsPhoto?', 사진 필요':''} 정보 보기">${i.needsPhoto?'<span class="need-photo">📷 사진 필요</span>':''}
+    <div class="ph" aria-hidden="true" style="background-image:url('${i.img}')"></div>
     <div class="meta"><div class="nm">${esc(i.name)}</div>
     <div class="muted"><span class="dot" style="background:${c.hex}"></span>${c.name} · ${CATS[i.category].label} · ${wc}회</div></div></div>`;
 }
@@ -529,13 +624,13 @@ function fillItemForm(){
   pv.style.backgroundImage = e.img?`url('${e.img}')`:''; pv.textContent = e.img?'':'📷 눌러서 옷 사진 선택 / 촬영';
   $('#fName').value=e.name;
   $('#fCat').innerHTML=Object.entries(CATS).map(([k,v])=>`<option value="${k}" ${e.category===k?'selected':''}>${v.icon} ${v.label}</option>`).join('');
-  $('#fColors').innerHTML=PALETTE.map(p=>`<span class="sw ${e.color===p.name?'on':''}" title="${p.name}" data-color="${p.name}" style="background:${p.hex}"></span>`).join('');
+  $('#fColors').innerHTML=PALETTE.map(p=>`<button type="button" class="sw ${e.color===p.name?'on':''}" title="${p.name}" aria-label="${p.name}" aria-pressed="${e.color===p.name}" data-color="${p.name}" style="background:${p.hex}"></button>`).join('');
   $('#fColorName').textContent=e.color;
   $('#fWarmth').value=e.warmth; $('#fWarmthTxt').textContent=WARMTH_TXT[e.warmth];
-  $('#fSeasons').innerHTML=SEASONS.map(s=>`<span class="chip ${e.seasons.includes(s)?'on':''}" data-season="${s}">${s}</span>`).join('');
-  $('#fStyles').innerHTML=STYLES.map(s=>`<span class="chip ${e.styles.includes(s)?'on':''}" data-style="${s}">${s}</span>`).join('');
-  $('#fFits').innerHTML=FITS.map(([k,l])=>`<span class="chip ${e.fit===k?'on':''}" data-fit="${k}">${l}</span>`).join('');
-  $('#fLens').innerHTML=LENGTHS.map(([k,l])=>`<span class="chip ${e.length===k?'on':''}" data-len="${k}">${l}</span>`).join('');
+  $('#fSeasons').innerHTML=SEASONS.map(s=>`<button type="button" class="chip ${e.seasons.includes(s)?'on':''}" aria-pressed="${(e.seasons.includes(s))?'true':'false'}" data-season="${s}">${s}</button>`).join('');
+  $('#fStyles').innerHTML=STYLES.map(s=>`<button type="button" class="chip ${e.styles.includes(s)?'on':''}" aria-pressed="${(e.styles.includes(s))?'true':'false'}" data-style="${s}">${s}</button>`).join('');
+  $('#fFits').innerHTML=FITS.map(([k,l])=>`<button type="button" class="chip ${e.fit===k?'on':''}" aria-pressed="${(e.fit===k)?'true':'false'}" data-fit="${k}">${l}</button>`).join('');
+  $('#fLens').innerHTML=LENGTHS.map(([k,l])=>`<button type="button" class="chip ${e.length===k?'on':''}" aria-pressed="${(e.length===k)?'true':'false'}" data-len="${k}">${l}</button>`).join('');
   $('#fLenWrap').style.display = (e.category==='outer'||e.category==='dress')?'':'none';
   $('#fMemo').value=e.memo||'';
 }
@@ -720,8 +815,8 @@ function bodyCombo(items,P){
 let profEdit={};
 function openProfDlg(){ profEdit={...prof()}; renderProfForm(); $('#profDlg').showModal(); }
 function renderProfForm(){
-  $('#profForm').innerHTML=Object.entries(BODY_OPTS).map(([k,g])=>`<label class="f">${g.label}</label><div class="row">${
-    g.opts.map(([v,l])=>`<span class="chip ${profEdit[k]===v?'on':''}" data-pk="${k}" data-pv="${v}">${l}</span>`).join('')}</div>`).join('');
+  $('#profForm').innerHTML=Object.entries(BODY_OPTS).map(([k,g])=>`<div class="f" id="pf-${k}">${g.label}</div><div class="row" role="group" aria-labelledby="pf-${k}">${
+    g.opts.map(([v,l])=>`<button type="button" class="chip ${profEdit[k]===v?'on':''}" aria-pressed="${(profEdit[k]===v)?'true':'false'}" data-pk="${k}" data-pv="${v}">${l}</button>`).join('')}</div>`).join('');
 }
 function renderProfSummary(){
   const P=prof(), parts=Object.entries(BODY_OPTS).filter(([k])=>P[k]).map(([k,g])=>(g.opts.find(o=>o[0]===P[k])||[])[1]).filter(Boolean);
@@ -843,8 +938,8 @@ function tasteCombo(items,scheme){
 function rateHTML(kind,target,score,label='이 코디 어때요?',comment=''){
   const tags=analyzeComment(comment).filter(x=>x.effect);
   return `<div class="rate-wrap" data-rkind="${kind}" data-rtarget="${esc(target)}">
-    <div class="rate"><span class="muted" style="margin-right:6px;white-space:nowrap">${label}</span>${
-    [1,2,3,4,5].map(n=>`<span class="star ${n<=score?'on':''}" data-star="${n}" role="button" aria-label="별 ${n}개">★</span>`).join('')}<span class="rate-msg">${score?`★${score} 저장됨`:''}</span></div>
+    <div class="rate" role="group" aria-label="${label} 별점"><span class="muted" style="margin-right:6px;white-space:nowrap" aria-hidden="true">${label}</span>${
+    [1,2,3,4,5].map(n=>`<button type="button" class="star ${n<=score?'on':''}" data-star="${n}" aria-label="별 ${n}개" aria-pressed="${n===score}">★</button>`).join('')}<span class="rate-msg">${score?`★${score} 저장됨`:''}</span></div>
     <div class="fb">${comment?`<div class="fb-text">💬 ${esc(comment)} <button class="btn sm" data-fb-edit style="padding:2px 8px">수정</button></div>`:`<button class="btn sm" data-fb-edit>💬 피드백 남기기</button>`}
       ${tags.length?`<div class="fb-tags">${tags.map(x=>`${x.label} → 다음엔 ${x.effect}`).join(' · ')}</div>`:''}
       <div class="fb-form" hidden><textarea maxlength="200" rows="2" placeholder="예: 생각보다 추웠어요 / 색이 너무 튀었어요 / 바지가 꽉 꼈어요">${esc(comment)}</textarea>
@@ -883,7 +978,7 @@ async function rateFrom(star){
   }
   await saveState();
   // 추천 목록은 그대로 두고 별만 갱신 (평가하는 도중에 카드 순서가 바뀌지 않게)
-  box.querySelectorAll('.star').forEach(s=>s.classList.toggle('on',+s.dataset.star<=n));
+  box.querySelectorAll('.star').forEach(s=>{ s.classList.toggle('on',+s.dataset.star<=n); s.setAttribute('aria-pressed',+s.dataset.star===n); });
   box.querySelector('.rate-msg').textContent=`★${n} 저장됨 · 다음 추천에 반영돼요`;
   renderAnalysis(); renderShop();
 }
@@ -900,7 +995,7 @@ function tasteCardHTML(){
     <div class="muted">코디 추천이나 코디 기록에서 별점을 <b>3번 이상</b> 매기면 취향 분석이 나타나요. (지금 ${T.count}번)</div>
     <div class="bar" style="margin-top:8px"><i style="width:${T.count/3*100}%"></i></div>${commentSectionHTML(T)}</div>`;
   const top=(m,dir,min=0.1,minN=2)=>Object.entries(m).filter(([,e])=>e.n>=minN&&(dir>0?e.a>=min:e.a<=-min)).sort((x,y)=>dir*(y[1].a-x[1].a)).slice(0,3);
-  const chipC=([c])=>`<span class="chip"><span class="dot" style="background:${colorInfo(c).hex}"></span>${c}</span>`;
+  const chipC=([c])=>`<span class="chip static"><span class="dot" style="background:${colorInfo(c).hex}"></span>${c}</span>`;
   const likeC=top(T.color,1), hateC=top(T.color,-1), likeS=top(T.style,1), likeSch=top(T.scheme,1,0.05)[0], likeFit=top(T.fit,1,0.05)[0];
   const best=[...T.fb].filter(f=>f.score>=4).sort((a,b)=>b.score-a.score||b.date.localeCompare(a.date)).slice(0,3);
   const warm=T.warmBias>=0.3?'🔥 추천보다 <b>따뜻하게</b> 입는 걸 좋아해요. 앞으로 조금 더 두꺼운 옷을 추천해요.'
@@ -914,7 +1009,7 @@ function tasteCardHTML(){
     ${row('선호 배색',likeSch?SCHEME_TXT[likeSch[0]]:'')}
     ${row('선호 핏',likeFit?(FITS.find(f=>f[0]===likeFit[0])||[])[1]:'')}
     <div class="diag">${warm}</div></div>
-    ${best.length?`<div class="muted" style="margin-top:10px">⭐ 높게 평가한 코디</div>${best.map(f=>`<div class="row" style="margin-top:6px;flex-wrap:nowrap"><span style="color:#f59f00;min-width:52px">${'★'.repeat(f.score)}</span><div class="thumbs">${f.items.map(i=>`<div class="ph" title="${esc(i.name)}" style="background-image:url('${i.img}')"></div>`).join('')}</div></div>`).join('')}`:''}
+    ${best.length?`<div class="muted" style="margin-top:10px">⭐ 높게 평가한 코디</div>${best.map(f=>`<div class="row" style="margin-top:6px;flex-wrap:nowrap"><span class="taste-stars" role="img" aria-label="별 ${f.score}개">${'★'.repeat(f.score)}</span><div class="thumbs">${f.items.map(i=>`<div class="ph" role="img" aria-label="${esc(i.name)}" title="${esc(i.name)}" style="background-image:url('${i.img}')"></div>`).join('')}</div></div>`).join('')}`:''}
     ${commentSectionHTML(T)}
     <div class="muted" style="margin-top:10px">이 취향은 코디 추천 점수에 자동으로 반영돼요. <button class="btn sm danger" data-taste-reset>취향 기록 초기화</button></div></div>`;
 }
@@ -1016,8 +1111,8 @@ function renderRecommend(){
       if(r.opt.rain) reasons.push('☔ 비 예보를 고려한 색 선택');
       return `<div class="combo">
         <div class="row" style="justify-content:space-between;margin-bottom:8px">
-          <b>코디 ${idx+1}</b><span class="badge">추천도 ${Math.max(1,Math.round(cb.score/maxScore*100))}점</span></div>
-        <div class="combo-items">${cb.parts.map(p=>`<div class="ci"><div class="ph" style="background-image:url('${p.img}')"></div>${esc(p.name)}</div>`).join('')}</div>
+          <h3 style="margin:0">✨ 코디 ${idx+1}</h3><span class="badge">추천도 ${Math.max(1,Math.round(cb.score/maxScore*100))}점</span></div>
+        <div class="combo-items" tabindex="0" role="group" aria-label="코디 ${idx+1} 구성 (옆으로 넘겨 보기)">${cb.parts.map(p=>`<div class="ci"><div class="ph" aria-hidden="true" style="background-image:url('${p.img}')"></div>${esc(p.name)}</div>`).join('')}</div>
         <ul class="reasons">${reasons.map(x=>`<li>${x}</li>`).join('')}</ul>
         ${rateHTML('rec',cb.ids.join(','),lastRating(cb.ids),undefined,lastComment(cb.ids))}
         <div class="row" style="margin-top:10px"><button class="btn main sm" data-wear="${cb.ids.join(',')}">👍 오늘 이 코디로 입기</button></div>
@@ -1026,10 +1121,10 @@ function renderRecommend(){
 }
 function renderStyleChips(){
   renderProfSummary();
-  $('#styleChips').innerHTML=STYLES.map(s=>`<span class="chip ${recStyle===s?'on':''}" data-rstyle="${s}">${s}</span>`).join('');
+  $('#styleChips').innerHTML=STYLES.map(s=>`<button type="button" class="chip ${recStyle===s?'on':''}" aria-pressed="${(recStyle===s)?'true':'false'}" data-rstyle="${s}">${s}</button>`).join('');
   $('#unusedChip').classList.toggle('on',$('#preferUnused').checked);
   const p=pinId&&itemById(pinId);
-  $('#pinBox').innerHTML = p?`<span class="chip on">📌 ${esc(p.name)} 꼭 포함 <b data-unpin style="margin-left:4px">✕</b></span>`:'';
+  $('#pinBox').innerHTML = p?`<span class="chip static on">📌 ${esc(p.name)} 꼭 포함 <button type="button" class="unpin" data-unpin aria-label="${esc(p.name)} 고정 풀기">✕</button></span>`:'';
 }
 
 /* =========================================================
@@ -1044,7 +1139,7 @@ function renderLogs(){
   $('#logList').innerHTML = logs.length ? logs.map(l=>`
     <div class="log">
       <div style="min-width:86px"><b>${l.date.slice(5).replace('-','/')}</b><div class="muted">${['일','월','화','수','목','금','토'][new Date(l.date).getDay()]}요일${l.temp!=null?` · ${l.temp}°`:''}</div></div>
-      <div style="flex:1"><div class="thumbs">${l.itemIds.map(itemById).filter(Boolean).map(i=>`<div class="ph" title="${esc(i.name)}" style="background-image:url('${i.img}')"></div>`).join('')}</div>
+      <div style="flex:1"><div class="thumbs">${l.itemIds.map(itemById).filter(Boolean).map(i=>`<div class="ph" role="img" aria-label="${esc(i.name)}" title="${esc(i.name)}" style="background-image:url('${i.img}')"></div>`).join('')}</div>
         ${l.note?`<div class="muted" style="margin-top:4px">📝 ${esc(l.note)}</div>`:''}
         ${rateHTML('log',l.id,l.rating||0,'만족도',l.feedback||'')}</div>
       <button class="btn sm danger" data-dellog="${l.id}">삭제</button>
@@ -1088,7 +1183,7 @@ function renderAnalysis(){
   ${tasteCardHTML()}
   <div class="card"><h3>💤 잠자는 옷 (미착용 또는 30일 이상 안 입음) · ${sleeping.length}벌</h3>
     ${sleeping.length?`<div class="muted" style="margin-bottom:8px">버리거나 새로 사기 전에, 이 옷들로 코디를 먼저 받아 보세요.</div>
-    <div class="grid">${sleeping.slice(0,12).map(x=>`<div><div class="item" data-id="${x.i.id}"><div class="ph" style="background-image:url('${x.i.img}')"></div>
+    <div class="grid">${sleeping.slice(0,12).map(x=>`<div><div class="item" data-id="${x.i.id}" role="button" tabindex="0" aria-label="${esc(x.i.name)} 정보 보기"><div class="ph" aria-hidden="true" style="background-image:url('${x.i.img}')"></div>
       <div class="meta"><div class="nm">${esc(x.i.name)}</div><div class="muted">${x.n===0?'한 번도 안 입음':`${daysAgo(x.last)}일 전 착용`}</div></div></div>
       <button class="btn sm" style="width:100%;margin-top:6px" data-pin="${x.i.id}">📌 이 옷으로 코디 추천</button></div>`).join('')}</div>`
     :'<div class="muted">모든 옷을 골고루 잘 입고 있어요 👏</div>'}
@@ -1101,7 +1196,7 @@ function renderAnalysis(){
     <div class="muted" style="margin-top:6px">${catRows.map(r=>`${r.v.label} 평균 ${(r.wear/r.cnt).toFixed(1)}회`).join(' · ')}</div>
   </div>
   <div class="card"><h3>🎨 색상 분포</h3>
-    <div class="row">${Object.entries(colorCnt).sort((a,b)=>b[1]-a[1]).map(([n,v])=>`<span class="chip"><span class="dot" style="background:${colorInfo(n).hex}"></span>${n} ${v}</span>`).join('')}</div>
+    <div class="row">${Object.entries(colorCnt).sort((a,b)=>b[1]-a[1]).map(([n,v])=>`<span class="chip static"><span class="dot" style="background:${colorInfo(n).hex}"></span>${n} ${v}</span>`).join('')}</div>
   </div>`;
 }
 
@@ -1239,7 +1334,7 @@ function renderShop(){
   if(!$('#shopList')) return;
   const cur=currentSeason(), nxt=nextSeason();
   $('#shopSeason').innerHTML=[['now',`지금 (${cur})`],['next',`다음 계절 (${nxt})`],['all','사계절 전체']]
-    .map(([k,l])=>`<span class="chip ${shopSeason===k?'on':''}" data-sseason="${k}">${l}</span>`).join('');
+    .map(([k,l])=>`<button type="button" class="chip ${shopSeason===k?'on':''}" aria-pressed="${(shopSeason===k)?'true':'false'}" data-sseason="${k}">${l}</button>`).join('');
   const items=state.items, targets=shopTargets(), P=prof();
   // 옷장 진단
   const lines=(targets.length===1?targets:[]).flatMap(season=>Object.keys(SEASON_NEED).map(cat=>{
@@ -1256,7 +1351,7 @@ function renderShop(){
     const c=x.c, ci=colorInfo(c.color), fitTxt=(FITS.find(f=>f[0]===c.fit)||[])[1];
     const q=encodeURIComponent(c.name.replace('오버핏 ','오버핏 '));
     return `<div class="combo"><div class="shop-card">
-      <div class="ph" style="background-image:url('${candidateImg(c)}')"></div>
+      <div class="ph" aria-hidden="true" style="background-image:url('${candidateImg(c)}')"></div>
       <div class="body">
         <div class="row" style="justify-content:space-between"><b>${k+1}. ${esc(c.name)}</b>${x.combos?`<span class="badge">새 코디 +${x.combos}</span>`:''}</div>
         <div class="muted"><span class="dot" style="background:${ci.hex}"></span>${CATS[c.category].label} · ${fitTxt}${c.category==='outer'?` · ${(LENGTHS.find(l=>l[0]===c.length)||[])[1]} 기장`:''} · ${c.styles.join('/')}</div>
@@ -1439,10 +1534,32 @@ async function addSamples(){
    ========================================================= */
 function renderAll(){ renderCloset(); renderStyleChips(); renderLogs(); renderAnalysis(); renderShop(); if($('#recResult').innerHTML) renderRecommend(); }
 function showTab(name){
-  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===name));
+  document.querySelectorAll('#tabs button').forEach(b=>{ const on=b.dataset.tab===name; b.classList.toggle('on',on); on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'); });
   document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id===name));
+  $('#fab').hidden = name!=='closet';
   window.scrollTo({top:0});
+  const h=$(`#${name} .sec-head h2`); if(h) h.focus({preventScroll:true}); // 화면 낭독기가 바뀐 화면 제목을 읽도록
 }
+
+/* ----- 키보드·화면 낭독기 지원 ----- */
+function setMenu(open){
+  $('#menuList').classList.toggle('on',open); $('#menuBtn').setAttribute('aria-expanded',open);
+  if(open) $('#menuList button').focus();
+}
+document.addEventListener('keydown',e=>{
+  // 버튼이 아닌 눌리는 요소(옷 카드)도 Enter·Space로 누를 수 있게
+  const el=e.target;
+  if((e.key==='Enter'||e.key===' ')&&el.getAttribute&&el.getAttribute('role')==='button'&&el.tagName!=='BUTTON'){ e.preventDefault(); el.click(); }
+  if(e.key==='Escape'&&$('#menuList').classList.contains('on')){ setMenu(false); $('#menuBtn').focus(); }
+});
+// 칩을 누르면 목록이 새로 그려지는데, 그때 키보드 포커스가 사라지지 않도록 같은 칩으로 되돌림
+document.addEventListener('click',e=>{
+  const el=e.target.closest&&e.target.closest('[data-cat],[data-season],[data-style],[data-rstyle],[data-pk],[data-fit],[data-len],[data-sseason],[data-color]');
+  if(!el) return;
+  const sel=[...el.attributes].filter(a=>a.name.startsWith('data-')).map(a=>`[${a.name}="${CSS.escape(a.value)}"]`).join('');
+  const scope=el.closest('dialog')||document;
+  setTimeout(()=>{ if(!document.contains(el)){ const n=scope.querySelector(sel); if(n) n.focus(); } },0);
+},true);
 
 document.addEventListener('click',async e=>{
   const t=e.target;
@@ -1457,7 +1574,7 @@ document.addEventListener('click',async e=>{
   const card=t.closest('.item[data-id]'); if(card && !t.closest('#logPick')) return openItemDlg(card.dataset.id);
   const act=t.closest('[data-act]');
   if(act){
-    $('#menuList').classList.remove('on');
+    setMenu(false);
     const a=act.dataset.act;
     if(a==='sample') return addSamples();
     if(a==='men') return addMenWinter();
@@ -1469,8 +1586,8 @@ document.addEventListener('click',async e=>{
     if(a==='import') return $('#importFile').click();
     if(a==='reset'){ if(await askConfirm('등록한 옷과 기록을 모두 지울까요? 되돌릴 수 없어요.')){ state={items:[],logs:[],profile:state.profile||{},shopHidden:[],ratings:[]}; pinId=null; $('#recResult').innerHTML=''; await saveState(); renderAll(); toast('초기화했어요'); } return; }
   }
-  if(t.id==='menuBtn'){ $('#menuList').classList.toggle('on'); return; }
-  if(!t.closest('.menu')) $('#menuList').classList.remove('on');
+  if(t.closest('#menuBtn')){ setMenu(!$('#menuList').classList.contains('on')); return; }
+  if(!t.closest('.menu')) setMenu(false);
   const rs=t.closest('[data-rstyle]'); if(rs){ recStyle=rs.dataset.rstyle; renderStyleChips(); if($('#recResult').innerHTML) renderRecommend(); return; }
   const wear=t.closest('[data-wear]');
   if(wear){
