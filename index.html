@@ -154,6 +154,20 @@
   .preview{width:100%;aspect-ratio:4/3;background:var(--ph) center/contain no-repeat;border-radius:18px;border:2px dashed var(--line);display:flex;align-items:center;justify-content:center;
     color:var(--sub);cursor:pointer;font-size:16px;font-weight:700}
   .preview.ask{border-color:var(--accent)}
+  .welcome{background:linear-gradient(135deg,var(--main-soft),var(--accent-soft));border:0;color:var(--ink)}
+  .welcome h3{margin:0 0 4px;font-size:18px}
+  .welcome p{margin:0 0 12px;color:var(--ink)}
+  .bulk-pick{width:100%;margin-top:10px}
+  .bulk-list{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+  .bulk-row{display:grid;grid-template-columns:76px 1fr auto;gap:10px;align-items:start;padding:10px;border:1.5px solid var(--line);border-radius:16px;background:var(--card-2)}
+  .bulk-row.need{border-color:var(--accent)}
+  .bulk-thumb{width:76px;height:76px;border-radius:12px;background:var(--ph) center/cover no-repeat}
+  .bulk-fields{display:flex;flex-direction:column;gap:6px;min-width:0}
+  .bulk-fields input,.bulk-fields select{min-height:40px;padding:6px 10px;font-size:15px}
+  .bulk-note{font-size:13px;color:var(--sub)}
+  .bulk-row.need .bulk-note{color:var(--accent-ink);font-weight:700}
+  .bulk-del{width:40px;min-height:40px;padding:0}
+  .bulk-bar{position:sticky;bottom:-22px;background:var(--card);padding:12px 0 2px;margin-top:8px}
   .ai-status{font-size:14px;margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--card-2)}
   .swatches{display:flex;flex-wrap:wrap;gap:8px}
   .sw{width:40px;height:40px;border-radius:50%;border:3px solid var(--card);box-shadow:0 0 0 1.5px var(--line);cursor:pointer;padding:0;position:relative}
@@ -231,11 +245,13 @@
     <div class="menu">
       <button class="btn menu-btn" id="menuBtn" aria-label="더보기 메뉴" aria-haspopup="true" aria-expanded="false" aria-controls="menuList">⋯</button>
       <div class="menu-list" id="menuList">
+        <button data-act="bulk">📚 사진 여러 장 한꺼번에 등록</button>
         <button data-act="profile">🧍 내 체형 설정</button>
         <button data-act="men">🧥 남성 겨울 옷 20벌 넣기</button>
         <button data-act="sample">👕 예시 옷 넣어보기</button>
         <button data-act="export">💾 백업 파일 내보내기</button>
         <button data-act="import">📂 백업 파일 가져오기</button>
+        <button data-act="clearSamples">🧹 예시 옷 지우기</button>
         <button data-act="reset" class="danger-text">🗑️ 전체 초기화</button>
       </div>
       <input type="file" id="importFile" accept="application/json" hidden>
@@ -254,8 +270,8 @@
 <main id="main">
   <!-- 1. 디지털 옷장 -->
   <section id="closet" class="on" aria-labelledby="h-closet">
-    <div class="sec-head"><div><h2 id="h-closet" tabindex="-1">내 옷장</h2><p>가진 옷을 한눈에 보고, 눌러서 고칠 수 있어요.</p></div></div>
-    <div class="card">
+    <div class="sec-head"><div><h2 id="h-closet" tabindex="-1">내 옷장</h2><p>가진 옷을 한눈에 보고, 눌러서 고칠 수 있어요.</p></div><button class="btn sm" data-act="bulk" id="headBulk">📚 사진 여러 장 등록</button></div>
+    <div class="card" id="closetTools">
       <div class="row" id="catFilter" role="group" aria-label="종류로 보기"></div>
       <div class="row" style="margin-top:12px">
         <select id="colorFilter" style="width:auto" aria-label="색상으로 보기"></select>
@@ -268,6 +284,7 @@
         <span class="muted" id="closetCount" aria-live="polite"></span>
       </div>
     </div>
+    <div id="welcome"></div>
     <div class="grid" id="closetGrid"></div>
   </section>
 
@@ -330,6 +347,7 @@
     <h2 id="itemDlgTitle">옷 등록</h2>
     <button type="button" class="preview" id="preview">📷 눌러서 옷 사진 선택 / 촬영</button>
     <input type="file" id="photo" accept="image/*" hidden>
+    <button type="button" class="btn sm bulk-pick" id="toBulkBtn">📚 여러 벌이면 사진 여러 장 한꺼번에 올리기</button>
     <div class="ai-status" id="aiStatus">사진을 올리면 AI가 옷 종류와 색상을 자동으로 분석합니다.</div>
 
     <label class="f" for="fName">이름</label>
@@ -365,6 +383,22 @@
       <button type="button" class="btn main" id="saveItemBtn">저장</button>
     </div>
   </form>
+</dialog>
+
+<!-- 사진 여러 장 한꺼번에 등록 -->
+<input type="file" id="bulkFile" accept="image/*" multiple hidden>
+<dialog id="bulkDlg" aria-labelledby="bulkTitle">
+  <div class="dlg-in">
+    <h2 id="bulkTitle">사진 여러 장 한꺼번에 등록</h2>
+    <p class="muted" id="bulkHelp" style="margin-top:-6px">색은 사진에서 자동으로 알아내요. 사진마다 <b>종류</b>만 확인하고 저장하면 끝!</p>
+    <div class="ai-status" id="bulkStatus" role="status"></div>
+    <div class="bulk-list" id="bulkList"></div>
+    <button type="button" class="btn sm" id="bulkMore" style="margin-top:10px">＋ 사진 더 고르기</button>
+    <div class="bulk-bar dlg-foot">
+      <button type="button" class="btn" id="bulkCancel">취소</button>
+      <button type="button" class="btn main" id="bulkSave">모두 저장</button>
+    </div>
+  </div>
 </dialog>
 
 <!-- 직접 기록 -->
@@ -618,8 +652,17 @@ function renderCloset(){
   if(sort==='most') list.sort((a,b)=>wearCount(b.id)-wearCount(a.id));
   if(sort==='least') list.sort((a,b)=>wearCount(a.id)-wearCount(b.id));
   $('#closetCount').textContent=`${list.length}벌`;
+  const onlySamples=state.items.length && state.items.every(isSample);
+  $('#welcome').innerHTML = onlySamples ? `<div class="card welcome"><h3>👋 반가워요! 지금 보이는 옷은 예시예요</h3>
+    <p>내 옷 사진을 <b>한꺼번에</b> 골라서 나만의 옷장을 만들어 보세요. 색은 사진에서 자동으로 알아내요.</p>
+    <div class="row"><button class="btn main" data-act="bulk">📚 내 옷 사진 한꺼번에 올리기</button><button class="btn" data-act="clearSamples">예시 옷 지우기</button></div></div>` : '';
   $('#closetGrid').innerHTML = list.length ? list.map(itemCard).join('') :
-    `<div class="empty" style="grid-column:1/-1">${state.items.length?'조건에 맞는 옷이 없어요.':'아직 등록된 옷이 없어요.<br>오른쪽 아래 <b>+ 옷 등록</b>을 눌러 옷 사진을 올려 보세요.<br><br><button class="btn" data-act="men">남성 겨울 옷 20벌로 체험하기</button> <button class="btn" data-act="sample">기본 예시 16벌</button>'}</div>`;
+    `<div class="empty" style="grid-column:1/-1">${state.items.length?'조건에 맞는 옷이 없어요.':`<div class="card welcome" style="text-align:left"><h3>👋 반가워요! 옷장이 비어 있어요</h3>
+      <p>가진 옷 사진을 <b>한꺼번에</b> 골라서 바로 옷장을 채워 보세요. 색은 사진에서 자동으로 알아내요.</p>
+      <div class="row"><button class="btn main" data-act="bulk">📚 사진 여러 장 한꺼번에 올리기</button><button class="btn" data-act="addOne">＋ 한 벌씩 등록</button></div></div>`}</div>`;
+  const empty=!state.items.length;
+  $('#closetTools').hidden=empty; $('#headBulk').hidden=empty;
+  if($('#closet').classList.contains('on')) $('#fab').hidden=empty;
 }
 function itemCard(i){
   const c=colorInfo(i.color), wc=wearCount(i.id);
@@ -705,6 +748,93 @@ async function saveItem(){
   if(idx>=0) state.items[idx]=data; else state.items.push(data);
   await saveState(); $('#itemDlg').close(); renderAll(); toast(idx>=0?'수정했어요':'옷장에 추가했어요 👕');
 }
+/* ----- 사진 여러 장 한꺼번에 등록 ----- */
+const BULK_MAX=40;
+let bulk=[], bulkAI=true, bulkBusy=0;
+function openBulk(){ $('#bulkFile').click(); } // 버튼을 누른 그 순간에 열어야 휴대폰에서 사진 고르기 창이 뜸
+function bulkAutoName(r){ return `${r.color} ${r.category?CATS[r.category].label:'옷'}`; }
+async function addBulkFiles(files){
+  files=[...files].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|gif|webp|heic|heif|bmp)$/i.test(f.name));
+  if(!files.length) return;
+  const room=BULK_MAX-bulk.length;
+  if(room<=0){ toast(`한 번에 ${BULK_MAX}장까지 올릴 수 있어요`); return; }
+  if(files.length>room) toast(`한 번에 ${BULK_MAX}장까지라서 ${room}장만 올렸어요`);
+  files=files.slice(0,room);
+  const rows=files.map(f=>({key:uid(),file:f,img:'',color:'화이트',category:'',name:'',autoName:'',state:'wait',ai:null}));
+  bulk.push(...rows);
+  if(!$('#bulkDlg').open) $('#bulkDlg').showModal();
+  renderBulk();
+  bulkBusy++;
+  for(const r of rows){
+    if(!bulk.includes(r)) continue;
+    try{
+      const img=await fileToImage(r.file);
+      r.img=resizeToDataURL(img); r.color=nearestColor(dominantColor(img));
+      r.name=r.autoName=bulkAutoName(r); r.state='ai'; renderBulk();
+      if(bulkAI){
+        try{
+          const a=await classifyClothing(img);
+          if(a.category){ r.ai=a; r.category=a.category; if(a.color) r.color=a.color;
+            if(r.name===r.autoName){ r.name=r.autoName=`${r.color} ${a.name}`; } }
+        }catch(err){ bulkAI=false; }
+      }
+      r.state='done';
+    }catch(err){ r.state='error'; }
+    renderBulk();
+  }
+  bulkBusy--; renderBulk();
+}
+function renderBulk(){
+  const list=$('#bulkList'), ae=document.activeElement, focused=ae?.closest?.('#bulkList .bulk-row')?.dataset.key, fcls=ae?.dataset?.bf, caret=ae?.tagName==='INPUT'?ae.selectionStart:null;
+  const done=bulk.filter(r=>r.state==='done'), need=done.filter(r=>!r.category).length, working=bulk.some(r=>r.state==='wait'||r.state==='ai');
+  list.innerHTML=bulk.map((r,i)=>{
+    const n=i+1;
+    if(r.state==='error') return `<div class="bulk-row need" data-key="${r.key}"><div class="bulk-thumb" role="img" aria-label="${n}번째 사진"></div>
+      <div class="bulk-fields"><div class="bulk-note">⚠️ 이 사진은 읽을 수 없어요. 빼고 저장돼요.</div></div>
+      <button type="button" class="btn bulk-del" data-bf="del" aria-label="${n}번째 사진 빼기">✕</button></div>`;
+    if(r.state==='wait') return `<div class="bulk-row" data-key="${r.key}"><div class="bulk-thumb" role="img" aria-label="${n}번째 사진 불러오는 중"></div>
+      <div class="bulk-fields"><div class="bulk-note">⏳ 사진을 불러오는 중…</div></div>
+      <button type="button" class="btn bulk-del" data-bf="del" aria-label="${n}번째 사진 빼기">✕</button></div>`;
+    const note = r.state==='ai' ? `🎨 ${r.color} · 🤖 종류 알아보는 중…` :
+      !r.category ? '👆 종류를 골라 주세요' : r.ai&&r.ai.category===r.category ? `✅ AI가 알아봤어요 (${r.color}) · 틀리면 고쳐 주세요` : `🎨 색: ${r.color}`;
+    return `<div class="bulk-row ${r.state==='done'&&!r.category?'need':''}" data-key="${r.key}">
+      <div class="bulk-thumb" role="img" aria-label="${n}번째 옷 사진" style="background-image:url('${r.img}')"></div>
+      <div class="bulk-fields">
+        <select data-bf="cat" aria-label="${n}번째 옷 종류"><option value="" ${r.category?'':'selected'}>종류 고르기…</option>${Object.entries(CATS).map(([k,v])=>`<option value="${k}" ${r.category===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}</select>
+        <input type="text" data-bf="name" maxlength="40" value="${esc(r.name)}" aria-label="${n}번째 옷 이름">
+        <div class="bulk-note">${note}</div>
+      </div>
+      <button type="button" class="btn bulk-del" data-bf="del" aria-label="${n}번째 사진 빼기">✕</button></div>`;
+  }).join('') || '<div class="empty">고른 사진이 없어요.</div>';
+  const ok=done.length-need;
+  $('#bulkStatus').innerHTML = working ? `⏳ 사진 ${bulk.length}장 중 ${done.length}장 정리했어요…` :
+    !bulk.length ? '아래 버튼으로 사진을 골라 주세요.' :
+    need ? `📸 ${done.length}장 중 <b>${need}장</b>은 종류를 골라 주세요.${bulkAI?'':' (이 화면에서는 AI가 종류를 알아볼 수 없어요)'}` : `✅ ${ok}벌 모두 준비됐어요. <b>모두 저장</b>을 눌러 주세요.`;
+  $('#bulkSave').textContent = ok?`${ok}벌 저장`:'모두 저장';
+  if(focused){ const el=list.querySelector(`.bulk-row[data-key="${focused}"] [data-bf="${fcls}"]`); if(el && el!==document.activeElement){ el.focus(); if(caret!=null) try{ el.setSelectionRange(caret,caret); }catch(_){} } }
+}
+function bulkRow(el){ const k=el.closest('.bulk-row')?.dataset.key; return bulk.find(r=>r.key===k); }
+async function saveBulk(){
+  if(bulkBusy){ toast('사진을 정리하는 중이에요. 잠깐만 기다려 주세요'); return; }
+  const ready=bulk.filter(r=>r.state==='done');
+  const miss=ready.filter(r=>!r.category);
+  if(miss.length){
+    toast(`${miss.length}장은 종류를 골라야 저장할 수 있어요`);
+    $(`#bulkList .bulk-row[data-key="${miss[0].key}"] select`)?.focus(); return;
+  }
+  if(!ready.length){ $('#bulkDlg').close(); return; }
+  const now=Date.now();
+  ready.forEach((r,i)=>{
+    const a=r.ai&&r.ai.category===r.category?r.ai:null, w=a?a.warmth:(r.category==='outer'?4:3);
+    const it={id:uid(),img:r.img,name:(r.name||'').trim()||bulkAutoName(r),category:r.category,color:r.color,warmth:w,
+      seasons:[...WARMTH_SEASON[w]],styles:a&&a.styles.length?[...a.styles]:['캐주얼'],memo:'',needsPhoto:false,createdAt:now+i};
+    it.fit=(a&&a.fit)||guessFit(it); it.length=(a&&a.length)||guessLength(it);
+    state.items.push(it);
+  });
+  await saveState(); bulk=[]; $('#bulkDlg').close(); closetCat='all'; renderAll(); showTab('closet');
+  toast(`옷장에 ${ready.length}벌을 추가했어요 👕`);
+}
+
 async function deleteItem(){
   if(!editing?.id) return; $('#itemDlg').close(); if(!(await askConfirm('이 옷을 삭제할까요? (착용 기록에서도 빠집니다)'))) return;
   state.items=state.items.filter(i=>i.id!==editing.id);
@@ -1531,6 +1661,19 @@ const MEN_WINTER=[
   ['그레이 비니','acc','그레이',4,['캐주얼','스트릿'],'beanie'],
   ['네이비 머플러','acc','네이비',4,['캐주얼','포멀'],'muffler']
 ];
+function isSample(i){ return /^예시 데이터/.test(i.memo||''); }
+async function clearSamples(){
+  const ids=new Set(state.items.filter(isSample).map(i=>i.id)); if(!ids.size){ toast('지울 예시 옷이 없어요'); return; }
+  if(!(await askConfirm(`예시 옷 ${ids.size}벌을 지울까요? (내가 등록한 옷은 그대로 있어요)`))) return;
+  await removeSamples(); renderAll(); toast('예시 옷을 지웠어요');
+}
+async function removeSamples(){
+  const ids=new Set(state.items.filter(isSample).map(i=>i.id));
+  state.items=state.items.filter(i=>!ids.has(i.id));
+  state.logs=state.logs.filter(l=>l.itemIds.some(id=>!ids.has(id))).map(l=>({...l,itemIds:l.itemIds.filter(id=>!ids.has(id))}));
+  state.ratings=(state.ratings||[]).filter(r=>{ const rid=(r.snap||[]).map(x=>x.id); return !rid.length||rid.some(id=>!ids.has(id)); });
+  pinId=null; $('#recResult').innerHTML=''; await saveState();
+}
 async function addMenWinter(silent){
   MEN_WINTER.forEach(([name,category,color,warmth,styles,kind],k)=>state.items.push({id:uid(),img:menSVG(kind,colorInfo(color).hex),name,category,color,warmth,
     seasons:[...WARMTH_SEASON[warmth]],styles,fit:guessFit({name}),length:guessLength({name,category}),memo:'예시 데이터(일러스트)',createdAt:Date.now()-k}));
@@ -1560,7 +1703,7 @@ function renderAll(){ renderCloset(); renderStyleChips(); renderLogs(); renderAn
 function showTab(name){
   document.querySelectorAll('#tabs button').forEach(b=>{ const on=b.dataset.tab===name; b.classList.toggle('on',on); on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'); });
   document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id===name));
-  $('#fab').hidden = name!=='closet';
+  $('#fab').hidden = name!=='closet' || !state.items.length;
   window.scrollTo({top:0});
   const h=$(`#${name} .sec-head h2`); if(h) h.focus({preventScroll:true}); // 화면 낭독기가 바뀐 화면 제목을 읽도록
 }
@@ -1603,6 +1746,9 @@ document.addEventListener('click',async e=>{
     if(a==='sample') return addSamples();
     if(a==='men') return addMenWinter();
     if(a==='profile') return openProfDlg();
+    if(a==='bulk') return openBulk();
+    if(a==='addOne') return openItemDlg(null);
+    if(a==='clearSamples') return clearSamples();
     if(a==='export'){
       const blob=new Blob([JSON.stringify(state)],{type:'application/json'});
       try{ const dls=await capP('downloads'); if(!dls) throw 0; await dls.save({filename:`fit뚜루마뚜루-백업-${ymd()}.json`,data:blob}); toast('백업 파일을 저장했어요'); }catch(err){ toast('이 화면에서는 파일 저장을 할 수 없어요'); } return;
@@ -1631,6 +1777,19 @@ document.addEventListener('click',async e=>{
 });
 
 $('#fab').onclick=()=>openItemDlg(null);
+$('#toBulkBtn').onclick=()=>{ $('#itemDlg').close(); openBulk(); };
+$('#bulkFile').onchange=e=>{ const f=[...e.target.files]; e.target.value=''; addBulkFiles(f); };
+$('#bulkMore').onclick=openBulk;
+$('#bulkSave').onclick=saveBulk;
+$('#bulkCancel').onclick=async()=>{ const n=bulk.filter(r=>r.state!=='error').length;
+  if(n && !(await askConfirm(`고른 사진 ${n}장을 저장하지 않고 닫을까요?`))) return; bulk=[]; $('#bulkDlg').close(); };
+$('#bulkDlg').addEventListener('cancel',e=>{ if(bulk.length){ e.preventDefault(); $('#bulkCancel').click(); } });
+$('#bulkList').addEventListener('change',e=>{ const r=bulkRow(e.target); if(!r) return;
+  if(e.target.dataset.bf==='cat'){ r.category=e.target.value; if(r.name===r.autoName){ r.name=r.autoName=(r.ai&&r.ai.category===r.category)?`${r.color} ${r.ai.name}`:bulkAutoName(r); } renderBulk(); } });
+$('#bulkList').addEventListener('input',e=>{ const r=bulkRow(e.target); if(r && e.target.dataset.bf==='name') r.name=e.target.value; });
+$('#bulkList').addEventListener('click',e=>{ const b=e.target.closest('[data-bf="del"]'); if(!b) return; const r=bulkRow(b);
+  const i=bulk.indexOf(r); bulk.splice(i,1); renderBulk();
+  const rows=$('#bulkList').querySelectorAll('.bulk-row [data-bf="del"]'); (rows[Math.min(i,rows.length-1)]||$('#bulkMore')).focus(); });
 $('#preview').onclick=()=>$('#photo').click();
 $('#photo').onchange=e=>{ onPhoto(e.target.files[0]); e.target.value=''; };
 $('#fColors').onclick=e=>{ const s=e.target.closest('[data-color]'); if(!s) return; syncFormToEditing(); editing.color=s.dataset.color; fillItemForm(); };
@@ -1679,7 +1838,8 @@ $('#importFile').onchange=async e=>{
   $('#colorFilter').innerHTML='<option value="">모든 색상</option>'+PALETTE.map(p=>`<option>${p.name}</option>`).join('');
   $('#seasonFilter').innerHTML='<option value="">모든 계절</option>'+SEASONS.map(s=>`<option>${s}</option>`).join('');
   await loadState();
-  try{ if(!state.items.length && !localStorage.getItem('closet-seeded')){ localStorage.setItem('closet-seeded','1'); await addMenWinter(true); } }catch(e){}
+  // 예전 버전이 처음에 자동으로 넣던 예시 옷 그림은 한 번만 정리 (내가 등록한 옷은 그대로)
+  try{ if(!localStorage.getItem('samples-removed-v1')){ localStorage.setItem('samples-removed-v1','1'); if(state.items.some(isSample)) await removeSamples(); } }catch(e){}
   renderAll(); renderWeather();
   loadWeather(); // 현재 위치(권한이 없으면 서울)의 실시간 날씨를 자동으로 불러옴
 })();
