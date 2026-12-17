@@ -362,6 +362,15 @@
     <label class="f" for="fWarmth">두께: <span id="fWarmthTxt"></span></label>
     <input type="range" id="fWarmth" min="1" max="5" step="1" value="3">
 
+    <div class="f" id="lblFormal">격식 <span class="muted" id="fFormalHint"></span></div>
+    <div class="row" id="fFormals" role="group" aria-labelledby="lblFormal"></div>
+
+    <div class="f" id="lblPattern">무늬</div>
+    <div class="row" id="fPatterns" role="group" aria-labelledby="lblPattern"></div>
+
+    <label class="f" for="fMaterial">소재</label>
+    <select id="fMaterial"></select>
+
     <div class="f" id="lblFit">핏</div>
     <div class="row" id="fFits" role="group" aria-labelledby="lblFit"></div>
 
@@ -621,7 +630,7 @@ async function classifyClothing(img){
   if(!sample) throw new Error('no-ai');
   const blob=await imageToBlob(img);
   const prompt=`사진 속 옷 한 벌을 분류해 JSON만 답하세요. 형식:
-{"category":"top|bottom|outer|dress|shoes|acc 중 하나","name":"짧은 한국어 이름(예: 반팔 티셔츠, 슬랙스, 트렌치코트)","color":"다음 중 하나: ${PALETTE.map(p=>p.name).join(', ')}","warmth":1~5 정수(1 아주 얇음, 5 패딩),"styles":["${STYLES.join('","')}" 중 어울리는 것 1~3개],"fit":"slim|regular|over 중 하나","length":"short|mid|long 중 하나(아우터·원피스 기장, 그 외는 mid)"}
+{"category":"top|bottom|outer|dress|shoes|acc 중 하나","name":"짧은 한국어 이름(예: 반팔 티셔츠, 슬랙스, 트렌치코트)","color":"다음 중 하나: ${PALETTE.map(p=>p.name).join(', ')}","warmth":1~5 정수(1 아주 얇음, 5 패딩),"styles":["${STYLES.join('","')}" 중 어울리는 것 1~3개],"fit":"slim|regular|over 중 하나","length":"short|mid|long 중 하나(아우터·원피스 기장, 그 외는 mid)","formality":1~5 정수(1 운동복, 2 편한 캐주얼, 3 깔끔 캐주얼, 4 세미 정장, 5 정장),"pattern":"solid|stripe|check|print 중 하나","material":"${MATERIALS.map(m=>m[0]).join('|')} 중 하나"}
 옷이 아니면 {"category":null}`;
   const r=await sample.json(prompt,{images:[blob],modelTier:'quick'});
   if(!r || !CATS[r.category]) return {category:null,raw:'옷으로 인식되지 않음'};
@@ -629,7 +638,9 @@ async function classifyClothing(img){
   return {category:r.category,name:String(r.name||CATS[r.category].label).slice(0,20),warmth:w,
     styles:(Array.isArray(r.styles)?r.styles:[]).filter(x=>STYLES.includes(x)),
     fit:FITS.some(f=>f[0]===r.fit)?r.fit:null, length:LENGTHS.some(l=>l[0]===r.length)?r.length:null,
-    color:PALETTE.some(p=>p.name===r.color)?r.color:null,prob:null};
+    color:PALETTE.some(p=>p.name===r.color)?r.color:null,prob:null,
+    formality:[1,2,3,4,5].includes(+r.formality)?+r.formality:null, pattern:PATTERNS.some(x=>x[0]===r.pattern)?r.pattern:null,
+    material:MATERIALS.some(x=>x[0]===r.material)?r.material:null};
 }
 function askConfirm(msg){
   return new Promise(res=>{
@@ -696,6 +707,11 @@ function fillItemForm(){
   $('#fWarmth').value=e.warmth; $('#fWarmthTxt').textContent=WARMTH_TXT[e.warmth];
   $('#fSeasons').innerHTML=SEASONS.map(s=>`<button type="button" class="chip ${e.seasons.includes(s)?'on':''}" aria-pressed="${(e.seasons.includes(s))?'true':'false'}" data-season="${s}">${s}</button>`).join('');
   $('#fStyles').innerHTML=STYLES.map(s=>`<button type="button" class="chip ${e.styles.includes(s)?'on':''}" aria-pressed="${(e.styles.includes(s))?'true':'false'}" data-style="${s}">${s}</button>`).join('');
+  const gF=editing.formality||guessFormality(e), gP=editing.pattern||guessPattern(e), gM=editing.material||guessMaterial(e);
+  $('#fFormalHint').textContent=editing.formality?'':'(이름을 보고 자동으로 골랐어요)';
+  $('#fFormals').innerHTML=FORMALITY.map(([k,l])=>`<button type="button" class="chip ${gF===k?'on':''}" aria-pressed="${gF===k}" data-formal="${k}">${l}</button>`).join('');
+  $('#fPatterns').innerHTML=PATTERNS.map(([k,l])=>`<button type="button" class="chip ${gP===k?'on':''}" aria-pressed="${gP===k}" data-pattern="${k}">${l}</button>`).join('');
+  $('#fMaterial').innerHTML=MATERIALS.map(([k,l])=>`<option value="${k}" ${gM===k?'selected':''}>${l}</option>`).join('');
   $('#fFits').innerHTML=FITS.map(([k,l])=>`<button type="button" class="chip ${e.fit===k?'on':''}" aria-pressed="${(e.fit===k)?'true':'false'}" data-fit="${k}">${l}</button>`).join('');
   $('#fLens').innerHTML=LENGTHS.map(([k,l])=>`<button type="button" class="chip ${e.length===k?'on':''}" aria-pressed="${(e.length===k)?'true':'false'}" data-len="${k}">${l}</button>`).join('');
   $('#fLenWrap').style.display = (e.category==='outer'||e.category==='dress')?'':'none';
@@ -721,6 +737,7 @@ async function onPhoto(file){
         if(!editing.name || editing.name===editing._autoName) { editing.name=`${editing.color} ${r.name}`; editing._autoName=editing.name; }
         editing.warmth=r.warmth; editing.seasons=[...WARMTH_SEASON[r.warmth]]; editing.styles=[...r.styles];
         if(r.fit) editing.fit=r.fit; if(r.length) editing.length=r.length;
+        if(r.formality) editing.formality=r.formality; if(r.pattern) editing.pattern=r.pattern; if(r.material) editing.material=r.material;
         fillItemForm();
         st.innerHTML=`✅ AI 분석 결과: <b>${CATS[r.category].label} · ${r.name}</b> (${editing.color})<br><span class="muted">틀린 부분은 아래에서 직접 고쳐 주세요.</span>`;
       }else{
@@ -744,6 +761,7 @@ async function saveItem(){
   if(!e.img){ e.img=sampleSVG(e.category,colorInfo(e.color).hex); }
   if(!e.name) e.name=`${e.color} ${CATS[e.category].label}`;
   const data={id:e.id||uid(),img:e.img,name:e.name,category:e.category,color:e.color,warmth:e.warmth,seasons:e.seasons,styles:e.styles,fit:e.fit||'regular',length:e.length||'mid',memo:e.memo,needsPhoto:!!e.needsPhoto,createdAt:e.createdAt||Date.now()};
+  if(e.formality) data.formality=e.formality; if(e.pattern) data.pattern=e.pattern; if(e.material) data.material=e.material;
   const idx=state.items.findIndex(i=>i.id===data.id);
   if(idx>=0) state.items[idx]=data; else state.items.push(data);
   await saveState(); $('#itemDlg').close(); renderAll(); toast(idx>=0?'수정했어요':'옷장에 추가했어요 👕');
@@ -829,6 +847,7 @@ async function saveBulk(){
     const it={id:uid(),img:r.img,name:(r.name||'').trim()||bulkAutoName(r),category:r.category,color:r.color,warmth:w,
       seasons:[...WARMTH_SEASON[w]],styles:a&&a.styles.length?[...a.styles]:['캐주얼'],memo:'',needsPhoto:false,createdAt:now+i};
     it.fit=(a&&a.fit)||guessFit(it); it.length=(a&&a.length)||guessLength(it);
+    if(a){ if(a.formality) it.formality=a.formality; if(a.pattern) it.pattern=a.pattern; if(a.material) it.material=a.material; }
     state.items.push(it);
   });
   await saveState(); bulk=[]; $('#bulkDlg').close(); closetCat='all'; renderAll(); showTab('closet');
@@ -926,6 +945,80 @@ function guessLength(it){
   if(/숏|재킷|자켓|블루종|가디건/.test(n)) return 'short'; return 'mid';
 }
 // 옷 한 벌 단위: 핏·기장·피부 톤
+/* ----- 격식·무늬·소재 (옷끼리의 궁합을 보기 위한 정보) ----- */
+const FORMALITY=[[1,'운동복'],[2,'편한 캐주얼'],[3,'깔끔 캐주얼'],[4,'세미 정장'],[5,'정장']];
+const PATTERNS=[['solid','무지'],['stripe','줄무늬'],['check','체크'],['print','프린트·무늬']];
+const MATERIALS=[['cotton','면·일반'],['linen','린넨'],['denim','데님'],['knit','니트'],['fleece','기모'],['wool','울·모직'],['leather','가죽'],['padding','패딩'],['sport','기능성']];
+const STYLE_FORMALITY={'포멀':4,'데이트':3.3,'캐주얼':2.5,'스포티':1.5,'스트릿':2.3};
+const FORMAL_RULES=[[5,/정장|수트|턱시도|드레스 ?셔츠|넥타이|구두|힐|펌프스/],[1,/트레이닝|츄리닝|조거|레깅스|슬리퍼|쪼리|기능성|러닝|짐웨어|바람막이/],
+  [4,/슬랙스|블레이저|코트|트렌치|로퍼|첼시|블라우스|터틀넥|정장/],[3,/(?<!티)셔츠|니트|가디건|재킷|자켓|치노|면바지|원피스|스커트|부츠|머플러|목도리|플리츠/],
+  [2,/티셔츠|반팔|맨투맨|청바지|데님|후드|스니커즈|운동화|야상|패딩|점퍼|비니|캡|모자|반바지|조끼|베스트/]];
+function guessFormality(it){
+  const n=it.name||''; for(const [v,re] of FORMAL_RULES) if(re.test(n)) return v;
+  const st=it.styles||[];
+  if(st.includes('포멀')&&!st.includes('스포티')) return 4;
+  if(st.includes('스포티')&&!st.includes('포멀')) return 2;
+  return {outer:3,dress:3}[it.category]||2;
+}
+function guessPattern(it){
+  const n=it.name||'';
+  if(/스트라이프|줄무늬|단가라|핀스트라이프/.test(n)) return 'stripe';
+  if(/체크|깅엄|타탄|하운드|글렌/.test(n)) return 'check';
+  if(/꽃무늬|플라워|프린트|도트|땡땡이|레오파드|호피|그래픽|로고|카모|페이즐리/.test(n)) return 'print';
+  return 'solid';
+}
+function guessMaterial(it){
+  const n=it.name||'';
+  if(/린넨|리넨|마 /.test(n)) return 'linen';
+  if(/패딩|다운|푸퍼/.test(n)) return 'padding';
+  if(/가죽|레더/.test(n)) return 'leather';
+  if(/트렌치/.test(n)) return 'cotton';
+  if(/울|모직|캐시미어|코트|트위드/.test(n)) return 'wool';
+  if(/니트|스웨터|가디건|터틀넥|비니|머플러|목도리/.test(n)) return 'knit';
+  if(/기모|플리스|후리스|보아/.test(n)) return 'fleece';
+  if(/데님|청바지|청자켓|청재킷|[진연중흑]청|jean/i.test(n)||it.color==='데님') return 'denim';
+  if(/트레이닝|기능성|레깅스|러닝|나일론|바람막이|츄리닝/.test(n)) return 'sport';
+  if(it.category==='outer'&&it.warmth>=5) return 'padding';
+  return 'cotton';
+}
+const formalityOf=it=>it.formality||guessFormality(it);
+const patternOf=it=>it.pattern||guessPattern(it);
+const materialOf=it=>it.material||guessMaterial(it);
+const VOLUME={slim:0,regular:1,over:2};
+// 옷끼리의 궁합: 격식 · 실루엣 · 무늬 · 소재 · 밝기 대비
+function harmony(items,opt){
+  let s=0; const notes=[], warns=[];
+  const wear=items.filter(i=>i.category!=='acc');
+  const fs=wear.map(formalityOf), fmax=Math.max(...fs), fmin=Math.min(...fs), spread=fmax-fmin;
+  if(spread<=1) s+=4; // 격식이 고른 건 흔한 경우라 설명에는 안 적음
+  else if(spread===3){ s-=5; warns.push('격식 차이가 좀 있어요'); }
+  else if(spread>=4){ s-=10; const hi=wear[fs.indexOf(fmax)], lo=wear[fs.indexOf(fmin)]; warns.push(`${hi.name}${josa(hi.name,'과','와')} ${lo.name}${josa(lo.name,'은','는')} 격식 차이가 커요`); }
+  const target=opt&&STYLE_FORMALITY[opt.style];
+  if(target!=null){ const avg=fs.reduce((a,b)=>a+b,0)/fs.length, d=Math.abs(avg-target);
+    s-=2*Math.max(0,d-0.5); if(d<=0.7) notes.push(`'${opt.style}'에 맞는 격식`); }
+  const find=c=>items.find(i=>i.category===c);
+  const top=find('top'), bottom=find('bottom'), outer=find('outer');
+  const upper=outer||top;
+  if(upper&&bottom){
+    const u=VOLUME[upper.fit||guessFit(upper)]??1, l=VOLUME[bottom.fit||guessFit(bottom)]??1;
+    if(u===2&&l===2){ s-=4; warns.push('위아래 모두 넉넉해 부해 보일 수 있어요'); }
+    else if(Math.abs(u-l)===2){ s+=3; notes.push(u>l?'위는 넉넉하게, 아래는 슬림하게 — 균형 잡힌 실루엣':'위는 슬림하게, 아래는 넉넉하게 — 균형 잡힌 실루엣'); }
+    else if(u===0&&l===0){ s-=1; }
+    else if(u===1&&l===1) s+=1;
+    const d=Math.abs(lightness(upper)-lightness(bottom));
+    if(d>=20&&d<=65) s+=1;
+  }
+  const patt=items.filter(i=>i.category!=='shoes'&&i.category!=='acc'&&patternOf(i)!=='solid');
+  if(patt.length===1){ s+=2; notes.push(`무늬 있는 옷은 ${patt[0].name} 하나만 — 깔끔한 포인트`);
+    if(items.filter(i=>i!==patt[0]&&!colorInfo(i.color).neutral).length>=1){ s-=2; warns.push('무늬 옷에 색 있는 옷까지 더해져 조금 복잡해요'); } }
+  else if(patt.length>=2){ const same=new Set(patt.map(patternOf)).size===1; s-=same?4:6; s-=(patt.length-2)*3; warns.push('무늬 있는 옷이 여러 벌이라 서로 부딪힐 수 있어요'); }
+  const ms=wear.map(materialOf);
+  if(ms.includes('linen')&&ms.some(m=>['wool','padding','fleece','knit'].includes(m))){ s-=5; warns.push('린넨과 겨울 소재가 섞여 계절감이 어긋나요'); }
+  const denim=items.filter(i=>i.category!=='shoes'&&materialOf(i)==='denim');
+  if(denim.length>=2){ s-=2; warns.push('청청 조합이라 톤을 다르게 맞추는 게 좋아요'); }
+  if(new Set(ms.filter(m=>m!=='cotton')).size>=2&&!warns.length) s+=1;
+  return {s,notes,warns};
+}
 function bodyItem(it,slot,P){
   let s=0; const notes=[]; P=P||{};
   const fit=it.fit||guessFit(it), len=it.length||guessLength(it);
@@ -1172,12 +1265,18 @@ function tasteCardHTML(){
    3. 코디 추천 알고리즘
    ========================================================= */
 let recStyle='캐주얼', pinId=null, jitter=0;
+function warmthTerm(it,slot,ideal){
+  return (slot!=='shoes'&&slot!=='acc') ? 10-4*Math.abs(it.warmth-ideal) : 6-2*Math.max(0,Math.abs(it.warmth-ideal)-1);
+}
 function itemScore(it,slot,c,opt){
   const why=[]; let s=0;
   const T=taste();
   const ideal = (slot==='outer'?c.outerW : c[slot] ?? 2) + T.warmBias*0.8; // 따뜻하게/가볍게 입는 취향 반영
-  if(slot!=='shoes' && slot!=='acc') s += 10 - 4*Math.abs(it.warmth-ideal);
-  else s += 6 - 2*Math.max(0,Math.abs(it.warmth-ideal)-1);
+  s += warmthTerm(it,slot,ideal);
+  if(opt.t!=null){ const m=materialOf(it); // 날씨와 안 맞는 소재
+    if(m==='linen'&&opt.t<17) s-=3;
+    if(['wool','padding','fleece'].includes(m)&&opt.t>=22) s-=3;
+    if(m==='knit'&&opt.t>=26) s-=2; }
   if((it.seasons||[]).includes(currentSeason())) s+=2;
   if(opt.style){
     if((it.styles||[]).includes(opt.style)) s+=4;
@@ -1213,7 +1312,7 @@ function colorScore(items){
 }
 function recommend(){
   const raw=+$('#tempRange').value, t=raw+tempOffset(), c=climate(t);
-  const opt={style:recStyle,preferUnused:$('#preferUnused').checked,rain:isRainy(),pinId,profile:prof()};
+  const opt={style:recStyle,preferUnused:$('#preferUnused').checked,rain:isRainy(),pinId,profile:prof(),t};
   const items=state.items;
   const pool=cat=>items.filter(i=>i.category===cat).map(i=>({i,s:itemScore(i,cat,c,opt)})).sort((a,b)=>b.s-a.s).slice(0,7);
   const tops=pool('top'),bottoms=pool('bottom'),dresses=pool('dress'),outers=pool('outer'),shoes=pool('shoes');
@@ -1222,19 +1321,35 @@ function recommend(){
   let outerOpts=[null];
   if(c.outer==='required') outerOpts = outers.length? outers : [null];
   if(c.outer==='optional' || (weather && weather.max-weather.min>=10 && c.outer==='none')) outerOpts=[null,...outers.slice(0,3)];
+  // 겹쳐 입기: 쌀쌀~추운 날엔 얇은 겉옷(가디건·셔츠 재킷 등) 위에 두꺼운 아우터를 겹친 코디도 만들어 봄
+  const range=weather?weather.max-weather.min:0, wb=taste().warmBias*0.8;
+  if(c.outer==='required' && t>=3 && t<=16){
+    const light=outers.filter(o=>o.i.warmth<=2&&materialOf(o.i)!=='padding').slice(0,2);
+    const heavy=outers.filter(o=>o.i.warmth>=3).slice(0,3);
+    for(const l of light) for(const h of heavy){
+      const ls={i:l.i,s:l.s-warmthTerm(l.i,'outer',c.outerW+wb)+warmthTerm(l.i,'outer',2+wb),mid:true};
+      const hs={i:h.i,s:h.s-warmthTerm(h.i,'outer',c.outerW+wb)+warmthTerm(h.i,'outer',c.outerW-1+wb)};
+      outerOpts.push([ls,hs]);
+    }
+  }
   const shoeOpts=shoes.length?shoes.slice(0,4):[null];
   let combos=[];
   for(const base of bases) for(const o of outerOpts) for(const sh of shoeOpts){
-    const parts=[...base,o,sh].filter(Boolean);
+    const parts=[...base,...(Array.isArray(o)?o:[o]),sh].filter(Boolean);
     const col=colorScore(parts.map(p=>p.i));
     const body=bodyCombo(parts.map(p=>p.i),opt.profile);
-    let score=parts.reduce((n,p)=>n+p.s,0)/parts.length*4 + col.s*1.5 + body.s*1.5;
+    const har=harmony(parts.map(p=>p.i),opt);
+    if(Array.isArray(o)){
+      if(range>=8){ har.s+=3; har.notes.unshift(`일교차 ${Math.round(range)}°C — 겹쳐 입고 낮엔 겉옷을 벗을 수 있게`); }
+      else { har.s+=1; har.notes.unshift('얇은 겉옷을 겹쳐 입어 보온과 멋을 함께'); }
+    }
+    let score=parts.reduce((n,p)=>n+p.s,0)/parts.length*4 + col.s*1.5 + body.s*1.5 + har.s*1.5;
     if(c.outer==='required' && !o) score-=5;
     const ids=parts.map(p=>p.i.id);
     if(pinId && !ids.includes(pinId)) continue;
     const tc=tasteCombo(parts.map(p=>p.i),col.key);
     score+=tc.s;
-    combos.push({parts:parts.map(p=>p.i),score,col,body,ids,taste:tc});
+    combos.push({parts:parts.map(p=>p.i),score,col,body,har,ids,taste:tc,layered:Array.isArray(o)});
   }
   combos.sort((a,b)=>b.score-a.score);
   // 다양성: 이미 고른 코디와 겹치는 옷이 많으면 감점하며 3개 선택
@@ -1255,6 +1370,8 @@ function renderRecommend(){
   box.innerHTML = (T.count||T.comments.list.length?`<div class="muted" style="margin:0 2px 10px">💡 지금까지 별점 ${T.count}개${T.comments.list.length?`, 피드백 ${T.comments.list.length}개`:''}를 반영해 추천했어요. 별점을 매길수록 취향에 더 맞춰져요.</div>`:'<div class="muted" style="margin:0 2px 10px">⭐ 코디에 별점과 피드백을 남기면 취향을 학습해 다음 추천에 반영해요.</div>') + (r.noOuter?`<div class="tip">🧥 체감 ${r.t}°C에는 아우터가 필요한데 등록된 아우터가 없어요.</div>`:'') +
     r.combos.map((cb,idx)=>{
       const reasons=[`🌡️ 체감 ${r.raw}°C${r.t!==r.raw?` → 내 온도 민감도 반영 ${r.t}°C`:''}(${r.c.label})에 맞는 두께`, `🎨 ${cb.col.note}`];
+      if(cb.har.notes.length) reasons.push(`👗 ${cb.har.notes.slice(0,3).join(' · ')}`);
+      if(cb.har.warns.length) reasons.push(`⚠️ ${cb.har.warns.slice(0,2).join(' · ')}`);
       const bodyNotes=[...new Set([...cb.body.notes,...cb.parts.flatMap(p=>bodyItem(p,p.category,r.opt.profile).notes)])];
       if(bodyNotes.length) reasons.push(`🧍 ${bodyNotes.slice(0,3).join(' · ')}`);
       if(cb.taste.notes.length) reasons.push(`💡 취향 반영: ${cb.taste.notes.slice(0,3).join(' · ')}`);
@@ -1797,6 +1914,9 @@ $('#fWarmth').oninput=e=>{ $('#fWarmthTxt').textContent=WARMTH_TXT[e.target.valu
 $('#fWarmth').onchange=e=>{ syncFormToEditing(); editing.seasons=[...WARMTH_SEASON[editing.warmth]]; fillItemForm(); };
 $('#fSeasons').onclick=e=>{ const s=e.target.closest('[data-season]'); if(!s) return; syncFormToEditing(); const v=s.dataset.season;
   editing.seasons=editing.seasons.includes(v)?editing.seasons.filter(x=>x!==v):[...editing.seasons,v]; fillItemForm(); };
+$('#fFormals').onclick=e=>{ const b=e.target.closest('[data-formal]'); if(!b) return; syncFormToEditing(); editing.formality=+b.dataset.formal; fillItemForm(); };
+$('#fPatterns').onclick=e=>{ const b=e.target.closest('[data-pattern]'); if(!b) return; syncFormToEditing(); editing.pattern=b.dataset.pattern; fillItemForm(); };
+$('#fMaterial').onchange=e=>{ syncFormToEditing(); editing.material=e.target.value; };
 $('#fFits').onclick=e=>{ const s=e.target.closest('[data-fit]'); if(!s) return; syncFormToEditing(); editing.fit=s.dataset.fit; fillItemForm(); };
 $('#fLens').onclick=e=>{ const s=e.target.closest('[data-len]'); if(!s) return; syncFormToEditing(); editing.length=s.dataset.len; fillItemForm(); };
 $('#fCat').onchange=()=>{ syncFormToEditing(); fillItemForm(); };
